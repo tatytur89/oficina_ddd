@@ -43,7 +43,7 @@ Grafana permite somente Viewer anonimo; o login administrativo usa uma credencia
 
 Abrir [Oficina - operacao local](http://127.0.0.1:18092/d/oficina-operacao-local). O UID `oficina-operacao-local` e fixo, e os datasources provisionados tem UIDs `prometheus`, `loki` e `tempo`. Painel/provisionamento estao versionados, sem depender de importacao manual pela interface.
 
-O dashboard possui 16 paineis. `SQL das metricas` verifica se as consultas dos agregados de negocio estao disponiveis. Valor 0 significa falha de consulta: os outros gauges podem manter o ultimo snapshot conhecido, mesmo com o scrape/processo disponivel. Nao interpretar esses valores em cache como dados atuais; em multiplas replicas, o minimo dessa disponibilidade destaca qualquer instancia com consulta falhando.
+O dashboard possui 18 paineis. `SQL das metricas` verifica se as consultas dos agregados de negocio estao disponiveis. Valor 0 significa falha de consulta: os outros gauges podem manter o ultimo snapshot conhecido, mesmo com o scrape/processo disponivel. Nao interpretar esses valores em cache como dados atuais; em multiplas replicas, o minimo dessa disponibilidade destaca qualquer instancia com consulta falhando.
 
 | Indicador | Fonte e criterio |
 |---|---|
@@ -52,7 +52,8 @@ O dashboard possui 16 paineis. `SQL das metricas` verifica se as consultas dos a
 | Uptime, CPU e memoria | `process_uptime_seconds`, `process_cpu_usage` e `jvm_memory_used_bytes`, do processo/JVM local. |
 | Latencia HTTP | Taxas de `http_server_requests_seconds_sum/count`; media ponderada, sem anunciar p95 inexistente. |
 | OS criadas no dia | Gauge SQL `oficina_os_criadas_dia`; fronteira diaria em America/Sao_Paulo; usar max, nunca somar a mesma contagem global entre replicas. |
-| Duracao por status | `oficina_os_tempo_status_seconds_sum/count`, calculados do historico persistido; nao usar abertura ate conclusao como duracao de todas as etapas. |
+| Duracao por status | `oficina_os_tempo_status_os_seconds`: media entre OS da soma dos intervalos fechados conhecidos por OS/status no recorte UTC. Usar max entre replicas, nunca sum. |
+| Amostra e janela | `oficina_os_tempo_status_os_amostras` conta OS distintas por status; `oficina_os_tempo_status_janela_dias` mostra janela movel UTC (30 dias por padrao). Zero de duracao com zero de amostras significa ausencia de dados elegiveis. |
 | Maior permanencia ativa | `oficina_os_status_mais_antiga_seconds`, por status. |
 | Processamento e integracoes | Contadores `oficina_os_processamento_erros_total` e `oficina_integracao_requisicoes_total`, com conjuntos pequenos de labels. |
 
@@ -116,3 +117,9 @@ Versoes/digests foram confirmados no registro Docker e nas fontes oficiais; nao 
 - [OpenTelemetry File Log Receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/filelogreceiver).
 
 Cloud, autenticacao/TLS entre componentes, alta disponibilidade, retencao gerenciada, dados de todos os componentes e recursos Kubernetes precisam de sua propria validacao. Esta stack nao anuncia esses requisitos como concluidos.
+
+### Media por OS e status
+
+Para cada status, selecionar intervalos com inicio conhecido e fim >= agora UTC menos N dias e fim < agora UTC. Somar as duracoes por OS/status, depois calcular a media dessas somas entre as OS distintas da amostra. Reentradas da mesma OS aumentam sua duracao somada, sem multiplicar seu peso na media. Intervalos abertos, futuros e legados de inicio desconhecido ficam fora do calculo.
+
+`OBSERVABILITY_STATUS_WINDOW_DAYS` configura N entre 1 e 365; padrao 30. O seletor de tempo do Grafana muda o historico exibido do gauge, nao a janela SQL. Manter a configuracao igual entre replicas. Os paineis de amostras e janela contextualizam a media: zero sem amostras nao indica atendimento instantaneo. O FunctionTimer antigo `oficina_os_tempo_status_seconds_sum/count` continua disponivel para compatibilidade e conta intervalos de todo o historico; nao e a media por OS e deixou de alimentar esse painel.

@@ -75,9 +75,11 @@ O job independente `postgres-flows` executa os fluxos criticos em PostgreSQL rea
 python scripts/check_postgres_flows.py
 ```
 
-O runner prepara um PostgreSQL 16 descartavel com container/credencial/porta proprios e um banco separado para cada uma das cinco classes selecionadas, incluindo o historico de status, evitando colisao entre fixtures. Aplica as migracoes versionadas pelo migrador da API em cada banco e executa os testes com `ddl-auto=validate`. Nao reutiliza a instancia, os volumes ou as credenciais do Compose principal. Os containers criados pelo teste sao removidos ao terminar, inclusive quando os testes falham.
+O runner prepara um PostgreSQL 16 descartavel com container/credencial/porta proprios e um banco separado para cada uma das seis classes selecionadas, incluindo o historico de status e a media por OS/status em janela UTC, evitando colisao entre fixtures. Aplica as migracoes versionadas pelo migrador da API em cada banco e executa os testes com `ddl-auto=validate`. Nao reutiliza a instancia, os volumes ou as credenciais do Compose principal. Os containers criados pelo teste sao removidos ao terminar, inclusive quando os testes falham.
 
 As verificacoes incluem abertura/valores e historico da OS, aprovacao/recusa e replay, rollback de estoque, concorrencia entre ordens, status administrativo do cliente e autorizacao de acesso aos recursos do proprio cliente. O CI preserva copias sanitizadas dos relatorios Surefire e logs em `target/postgres-flows/`, junto do resumo `target/postgres-flows-summary.json`; nao publica relatorios brutos neste job. Esses dados sao de fixtures descartaveis; nao executar a regressao usando dados reais.
+
+Validacao mais recente: seis classes e 43 testes PostgreSQL aprovados, incluindo os dois cenarios de media por OS/status. A API snapshot implantada ficou 2/2 Ready; o endpoint Prometheus expos os tres gauges novos, janela de 30 dias e consulta_sucesso=1. Isso nao comprova rollout dos 18 paineis no Grafana.
 
 O harness deriva sua propria conexao; ele e preferivel a fornecer `OFICINA_TEST_DATABASE_*` manualmente. Alguns testes antigos permitem configurar `ddl-auto=create-drop` quando essas variaveis sao usadas sem o contrato completo: nunca aponta-los ao banco persistente, homologacao ou producao. O runner da etapa 6 usa validacao do schema migrado, sem delegar DDL ao Hibernate.
 

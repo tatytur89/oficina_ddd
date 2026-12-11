@@ -9,7 +9,7 @@
   ],
   "timezone": "America/Sao_Paulo",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "5s",
   "time": {
     "from": "now-30m",
@@ -264,7 +264,7 @@
     },
     {
       "id": 8,
-      "title": "Tempo medio concluido por status",
+      "title": "Tempo medio por OS e status - janela UTC",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -276,7 +276,7 @@
         "w": 12,
         "h": 6
       },
-      "description": "Historico SQL dos intervalos concluidos; reentradas contam separadamente e legados sem historico nao recebem tempo ficticio.",
+      "description": "Soma intervalos fechados conhecidos por OS/status no recorte UTC de fim; depois calcula a media entre OS. Zero sem amostras nao indica processamento instantaneo: consulte OS na amostra. Intervalos abertos, futuros ou de inicio desconhecido sao excluidos. Max entre replicas evita somar o mesmo agregado global SQL.",
       "fieldConfig": {
         "defaults": {
           "unit": "s"
@@ -286,7 +286,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (status) (oficina_os_tempo_status_seconds_sum{job=\"oficina-api\"}) / clamp_min(max by (status) (oficina_os_tempo_status_seconds_count{job=\"oficina-api\"}), 1)",
+          "expr": "max by (status) (oficina_os_tempo_status_os_seconds{job=\"oficina-api\"})",
           "legendFormat": "{{status}}",
           "instant": false
         }
@@ -334,7 +334,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 25,
         "w": 12,
         "h": 6
       },
@@ -365,7 +365,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 19,
+        "y": 25,
         "w": 12,
         "h": 6
       },
@@ -396,7 +396,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 31,
         "w": 12,
         "h": 6
       },
@@ -427,7 +427,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 25,
+        "y": 31,
         "w": 12,
         "h": 6
       },
@@ -459,7 +459,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 37,
         "w": 24,
         "h": 8
       },
@@ -489,7 +489,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 45,
         "w": 24,
         "h": 7
       },
@@ -560,6 +560,79 @@
         },
         "colorMode": "value",
         "graphMode": "none"
+      }
+    },
+    {
+      "id": 17,
+      "title": "OS na amostra por status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 6
+      },
+      "description": "Numero de OS distintas com ao menos um intervalo fechado conhecido no status e recorte UTC. Uma reentrada soma tempo na mesma OS e nao aumenta o denominador. Zero significa ausencia de amostras elegiveis.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (status) (oficina_os_tempo_status_os_amostras{job=\"oficina-api\"})",
+          "legendFormat": "{{status}}",
+          "instant": false
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 18,
+      "title": "Janela da media por OS - dias UTC",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 6
+      },
+      "description": "Janela movel por fim do intervalo: fim >= agora UTC menos N dias e fim < agora UTC. Padrao 30 dias, configuravel de 1 a 365. O seletor de tempo Grafana nao altera esse agregado SQL. Todas as replicas devem usar a mesma configuracao.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(oficina_os_tempo_status_janela_dias{job=\"oficina-api\"})",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
       }
     }
   ],

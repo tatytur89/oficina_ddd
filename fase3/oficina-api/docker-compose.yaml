@@ -50,5 +50,6 @@ services:
       CLIENT_AUTH_ENABLED: ${CLIENT_AUTH_ENABLED:-true}
       CLIENT_AUTH_ISSUER: urn:oficina:auth:local
       CLIENT_AUTH_JWKS_URI: ${CLIENT_AUTH_JWKS_URI:-http://auth:8080/.well-known/jwks.json}
+      OBSERVABILITY_STATUS_WINDOW_DAYS: ${OBSERVABILITY_STATUS_WINDOW_DAYS:-30}
 volumes:
   postgres_data:

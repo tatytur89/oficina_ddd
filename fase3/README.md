@@ -13,9 +13,9 @@ Os fontes atuais estao organizados em quatro projetos independentes, publicados 
 
 ## Validacoes realizadas
 
-- API: 532 testes aprovados e tres opt-in ignorados na suite completa; posteriormente sete testes do validador JWT aprovados para o host Kubernetes. Regressao PostgreSQL: 41 testes aprovados, incluindo concorrencia de estoque e historico transacional.
+- API: suite completa atual com 542 testes, 539 aprovados e tres opt-in ignorados, com gate de cobertura aprovado. Regressao PostgreSQL atual: 43 testes aprovados em seis classes, incluindo media por OS/status.
 - Autenticacao: Maven verify aprovado; gates Python de release, integridade e formato OCI aprovados.
-- Observabilidade: 16 paineis e cinco alertas; logs e traces da mesma requisicao correlacionados. Alertas de OS demorada e indisponibilidade dispararam e recuperaram no laboratorio.
+- Observabilidade: dashboard fonte atualizado para 18 paineis e cinco alertas, incluindo media por OS/status, amostras e janela UTC. Configuracao validada estaticamente; API snapshot implantada com 2/2 replicas Ready e endpoint Prometheus real expondo os tres novos gauges, janela 30 e consulta SQL disponivel. Os novos paineis ainda nao tiveram rollout real comprovado no Grafana. No laboratorio anterior, logs/traces correlacionados e alertas de OS demorada e indisponibilidade em firing/resolved foram comprovados.
 - Kubernetes: cluster separado com dois nodes, PostgreSQL, Job de migracao, Auth, API, gateway e HPA 2..5. Foram aprovadas 33 verificacoes HTTP, alem do verificador de ownership, imagens, migracoes, autorizacao e metricas.
 - Entrega local: pacotes reais API/Auth identificados como snapshots de fontes, com checksums e imagem verificados antes do rollout. Os quatro workflows separados passaram no lint; planos finais da infraestrutura local apresentaram cinco recursos sem mudancas.
 

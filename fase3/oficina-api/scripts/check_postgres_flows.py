@@ -29,6 +29,7 @@ CLASSES = (
     ("ClientAuthorizationIntegrationTest", "client_auth_test"),
     ("ClienteStatusIntegrationTest", "client_status_test"),
     ("OsStatusHistoryIntegrationTest", "status_history_test"),
+    ("BusinessMetricsIntegrationTest", "business_metrics_test"),
 )
 
 

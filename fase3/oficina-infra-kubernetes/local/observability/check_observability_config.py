@@ -65,10 +65,17 @@ def validate(root: Path) -> None:
     require(dashboard["uid"] == "oficina-operacao-local", "Preserve the dashboard UID used by smoke checks.")
     expressions = [target.get("expr", "") for panel in dashboard["panels"] for target in panel.get("targets", [])]
     require('max(oficina_os_criadas_dia{job="oficina-api"})' in expressions, "Daily global SQL volume must not be summed across replicas.")
-    for metric in ("http_server_requests_seconds", "process_cpu_usage", "jvm_memory_used_bytes", "process_uptime_seconds", "oficina_os_tempo_status_seconds_sum", "oficina_os_tempo_status_seconds_count", "oficina_integracao_requisicoes_total", "oficina_os_processamento_erros_total", "oficina_os_status_mais_antiga_seconds", "oficina_observabilidade_consulta_sucesso"):
+    for expression in (
+        'max by (status) (oficina_os_tempo_status_os_seconds{job="oficina-api"})',
+        'max by (status) (oficina_os_tempo_status_os_amostras{job="oficina-api"})',
+        'max(oficina_os_tempo_status_janela_dias{job="oficina-api"})',
+    ):
+        require(expression in expressions, "OS duration, samples and window must preserve global SQL aggregates across replicas.")
+    require(not any("oficina_os_tempo_status_seconds_sum" in expression or "oficina_os_tempo_status_seconds_count" in expression for expression in expressions), "The legacy interval timer is not an average per OS.")
+    for metric in ("http_server_requests_seconds", "process_cpu_usage", "jvm_memory_used_bytes", "process_uptime_seconds", "oficina_os_tempo_status_os_seconds", "oficina_os_tempo_status_os_amostras", "oficina_os_tempo_status_janela_dias", "oficina_integracao_requisicoes_total", "oficina_os_processamento_erros_total", "oficina_os_status_mais_antiga_seconds", "oficina_observabilidade_consulta_sucesso"):
         require(any(metric in expression for expression in expressions), "Missing dashboard indicator: " + metric)
     identifiers = [panel["id"] for panel in dashboard["panels"]]
-    require(len(identifiers) == 16, "The local dashboard must include its 16 declared panels.")
+    require(len(identifiers) == 18, "The local dashboard must include its 18 declared panels.")
     require(len(identifiers) == len(set(identifiers)), "Panel IDs must be unique.")
     datasources = load("grafana/provisioning/datasources/local.yaml")
     require({source["uid"] for source in datasources["datasources"]} == {"prometheus", "loki", "tempo"}, "Provision the three fixed local datasource UIDs.")

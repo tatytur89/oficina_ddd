@@ -51,3 +51,11 @@ Também foram observados `firing` e recuperação de `OficinaOSDemorada` (interv
 
 - [Spring Boot 4.1: tracing e exportação OTLP](https://docs.spring.io/spring-boot/4.1/reference/actuator/tracing.html).
 - [Spring Boot: logs estruturados](https://docs.spring.io/spring-boot/reference/features/logging.html#features.logging.structured).
+
+## Media por OS/status em janela UTC
+
+O dashboard provisionado passa a ter 18 paineis. A media usa `oficina_os_tempo_status_os_seconds{status}`: primeiro soma duracoes de intervalos fechados conhecidos por OS/status e depois calcula a media entre OS distintas. `oficina_os_tempo_status_os_amostras{status}` expoe o denominador e `oficina_os_tempo_status_janela_dias` informa a janela. Cada OS pesa uma vez em cada status, mesmo se houver reentrada.
+
+O recorte considera fim >= agora UTC menos N dias e fim < agora UTC; exclui intervalos abertos, futuros e com inicio desconhecido. N vem de `OBSERVABILITY_STATUS_WINDOW_DAYS`, padrao 30 e limites de 1 a 365 dias. O seletor de tempo Grafana nao altera o recorte SQL. Zero de duracao e zero de amostras significam ausencia de OS elegiveis, nao processamento instantaneo. A idade dos intervalos ativos permanece separada.
+
+Os novos gauges sao agregados globais de banco: usar max entre replicas, nunca somar valores replicados. Em falha de consulta, o ultimo snapshot pode permanecer; observar `oficina_observabilidade_consulta_sucesso`. Os antigos `oficina_os_tempo_status_seconds_sum/count` continuam expostos para compatibilidade, como soma/contagem historica de intervalos, e nao alimentam mais a media por OS do dashboard.

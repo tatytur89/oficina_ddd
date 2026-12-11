@@ -21,13 +21,16 @@ import uuid
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 DEFAULT_BUSINESS_METRICS = (
     "oficina_os_criadas_total", "oficina_os_criadas_dia",
+    "oficina_os_tempo_status_os_seconds", "oficina_os_tempo_status_os_amostras",
+    "oficina_os_tempo_status_janela_dias",
     "oficina_os_tempo_status_seconds_sum", "oficina_os_tempo_status_seconds_count",
     "oficina_os_status_mais_antiga_seconds", "oficina_integracao_requisicoes_total",
     "oficina_os_processamento_erros_total",
 )
 DASHBOARD_METRICS = (
-    "oficina_os_criadas_dia", "oficina_os_tempo_status_seconds_sum",
-    "oficina_os_tempo_status_seconds_count", "oficina_integracao_requisicoes_total",
+    "oficina_os_criadas_dia", "oficina_os_tempo_status_os_seconds",
+    "oficina_os_tempo_status_os_amostras", "oficina_os_tempo_status_janela_dias",
+    "oficina_integracao_requisicoes_total",
 )
 
 
