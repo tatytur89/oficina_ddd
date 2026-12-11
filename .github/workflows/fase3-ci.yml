@@ -1,8 +1,8 @@
-name: Fase 3 CI
+name: Fase 3 CI e CD local
 
 # GitHub does not discover workflows below fase3/<project>/.github/workflows.
-# This hosted-only wrapper validates the exported projects in this repository.
-# It does not provision infrastructure, deploy locally, or create four remote repos.
+# Hosted CI validates the exports; optional local CD requires an owner-configured runner.
+# This workflow does not create four remote repositories or deploy to the cloud.
 on:
   push:
     branches: [isac]
@@ -118,6 +118,15 @@ jobs:
         run: |
           python scripts/package_release.py --commit "$GITHUB_SHA" --build-image --output target/release
           python scripts/deploy_release.py --release-dir target/release --expected-commit "$GITHUB_SHA" --validate-only
+      - name: Publish validated release for the local delivery job
+        if: ${{ matrix.java && github.ref == 'refs/heads/isac' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase3-${{ matrix.component }}-release-${{ github.sha }}
+          path: fase3/${{ matrix.component }}/target/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Set up Terraform for static validation
         if: matrix.terraform
         uses: hashicorp/setup-terraform@v3
@@ -149,5 +158,104 @@ jobs:
             fase3/${{ matrix.component }}/target/surefire-reports/*.xml
             fase3/${{ matrix.component }}/target/site/jacoco/jacoco.xml
             fase3/${{ matrix.component }}/target/postgres-flows-summary.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy-local:
+    name: Deliver the four validated components to owned local Kubernetes
+    needs: validate
+    if: ${{ needs.validate.result == 'success' && vars.LOCAL_CD_ENABLED == 'true' && github.ref == 'refs/heads/isac' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: [self-hosted, Windows, X64, oficina-fase3]
+    timeout-minutes: 45
+    concurrency:
+      group: phase3-local-cd-oficina-fase3
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: powershell
+        working-directory: ${{ github.workspace }}
+    steps:
+      - name: Checkout the same commit validated by every matrix component
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Python for local delivery
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Set up the tested Terraform CLI
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+      - name: Download the validated API release from this workflow run
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: phase3-oficina-api-release-${{ github.sha }}
+          path: ${{ runner.temp }}/phase3-releases-${{ github.run_id }}/oficina-api
+      - name: Download the validated Auth release from this workflow run
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: phase3-oficina-auth-release-${{ github.sha }}
+          path: ${{ runner.temp }}/phase3-releases-${{ github.run_id }}/oficina-auth
+      - name: Validate both releases offline before reading any private configuration
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python fase3/oficina-api/scripts/deploy_release.py --release-dir "${{ runner.temp }}/phase3-releases-${{ github.run_id }}/oficina-api" --expected-commit "${{ github.sha }}" --validate-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python fase3/oficina-auth/scripts/deploy_release.py --release-dir "${{ runner.temp }}/phase3-releases-${{ github.run_id }}/oficina-auth" --expected-commit "${{ github.sha }}" --validate-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Require all four private machine configuration files
+        run: |
+          $ErrorActionPreference = 'Stop'
+          @'
+          import json, os
+          from pathlib import Path
+          names = ('OFICINA_LOCAL_PLATFORM_CONFIG', 'OFICINA_LOCAL_DATABASE_CONFIG',
+                   'OFICINA_LOCAL_API_CONFIG', 'OFICINA_LOCAL_AUTH_CONFIG')
+          try:
+              for name in names:
+                  value = os.environ.get(name, '')
+                  if not value or not Path(value).is_absolute() or not Path(value).is_file():
+                      raise ValueError('Missing machine input')
+                  if not isinstance(json.loads(Path(value).read_text(encoding='utf-8-sig')), dict):
+                      raise ValueError('Invalid machine input')
+          except (OSError, ValueError):
+              raise SystemExit('Local delivery requires four valid private machine configurations; values were omitted.')
+          print('Four explicit machine configurations are present; no private values were printed.')
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply the validated platform to the already owned local installation
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python fase3/oficina-infra-kubernetes/scripts/deploy_local_terraform.py --apply
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply the validated database to the already owned local installation
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python fase3/oficina-infra-database/scripts/deploy_local_terraform.py --apply
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply the release migrations before Auth or application rollout
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python fase3/oficina-api/scripts/deploy_release.py --release-dir "${{ runner.temp }}/phase3-releases-${{ github.run_id }}/oficina-api" --expected-commit "${{ github.sha }}" --migrations-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Deploy the exact validated Auth release
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python fase3/oficina-auth/scripts/deploy_release.py --release-dir "${{ runner.temp }}/phase3-releases-${{ github.run_id }}/oficina-auth" --expected-commit "${{ github.sha }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Deploy the exact validated API release after dependencies are ready
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python fase3/oficina-api/scripts/deploy_release.py --release-dir "${{ runner.temp }}/phase3-releases-${{ github.run_id }}/oficina-api" --expected-commit "${{ github.sha }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish only the application rollout report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase3-local-api-rollout-${{ github.sha }}
+          path: fase3/oficina-api/target/kubernetes-local-deploy.json
           if-no-files-found: ignore
           retention-days: 7

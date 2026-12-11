@@ -27,9 +27,17 @@ Nao copiar state, kubeconfig ou arquivos `.generated` de outro checkout. Os help
 
 ## CI/CD nesta publicacao
 
-O workflow `Fase 3 CI` na raiz do repositorio valida os quatro projetos em push/PR da branch `isac` e por acionamento manual, em runners hospedados. Os workflows dentro dos projetos ficam prontos para os futuros repositorios separados; GitHub nao executa automaticamente arquivos de workflow aninhados nesses diretorios.
+O workflow `Fase 3 CI e CD local` na raiz do repositorio valida os quatro projetos em push da branch `isac`, PR para `isac`/`dev`/`main` e por acionamento manual, em runners hospedados. Os workflows dentro dos projetos ficam prontos para os futuros repositorios separados; GitHub nao executa automaticamente arquivos de workflow aninhados nesses diretorios.
 
-O CD local opt-in dos projetos exige runner Windows privado e os arquivos de configuracao externos descritos em [API](oficina-api/docs/cd-local.md), [Auth](oficina-auth/docs/ci-cd-local.md), [plataforma](oficina-infra-kubernetes/docs/cd-local.md) e [banco](oficina-infra-database/docs/cd-local.md). Nenhuma configuracao de runner e ativada por este commit. `dev` e `main` desses workflows apontam para o mesmo laboratorio local, nao para homologacao/producao isoladas.
+Depois dos testes e da validacao das releases, o CI publica os artifacts API/Auth vinculados ao SHA completo. No wrapper atual, isso ocorre somente em push ou acionamento manual na `isac`; PR nao publica release de entrega nem executa CD.
+
+O job local depende do sucesso dos quatro componentes, da variavel de repositorio `LOCAL_CD_ENABLED=true` e de um runner Windows privado com labels `self-hosted`, `Windows`, `X64`, `oficina-fase3`. O responsavel pelo repositorio precisa registrar/autorizar o runner e habilitar a variavel. Estes arquivos nao fazem essa ativacao, e CD ignorado ou aguardando runner nao comprova deploy.
+
+O processo do runner deve possuir os quatro inputs de maquina: `OFICINA_LOCAL_PLATFORM_CONFIG`, `OFICINA_LOCAL_DATABASE_CONFIG`, `OFICINA_LOCAL_API_CONFIG` e `OFICINA_LOCAL_AUTH_CONFIG`. Cada valor aponta para seu JSON privado absoluto, com paths/ACLs conforme [API](oficina-api/docs/cd-local.md), [Auth](oficina-auth/docs/ci-cd-local.md), [plataforma](oficina-infra-kubernetes/docs/cd-local.md) e [banco](oficina-infra-database/docs/cd-local.md). States, roots persistentes, kubeconfig, chaves e credenciais ficam fora do checkout do runner e dos artifacts.
+
+A entrega baixa exatamente as duas releases da mesma execucao/SHA e valida ambas offline antes de ler configuracoes privadas. A ordem e: plataforma existente -> banco existente -> migracoes da API -> Auth -> rollout da API. As migracoes usam o mesmo pacote validado da release; uma falha interrompe os passos seguintes. O CD nao cria nem adota um laboratorio, e a execucao e serializada sem cancelar um apply/rollout em andamento. Somente o relatorio de rollout da API pode ser publicado como evidencia; nao sao publicados states, configuracoes ou arquivos de credenciais.
+
+Proteger a branch e revisar codigo/workflows antes de permitir sua execucao em runner privado. O wrapper desta publicacao entrega somente a `isac` ao laboratorio local. Os workflows internos dos futuros repositorios usam `dev`/`main`, tambem dependentes de configuracao do responsavel. Nenhum desses fluxos locais substitui homologacao/producao isoladas em nuvem.
 
 ## Pendencias de entrega
 

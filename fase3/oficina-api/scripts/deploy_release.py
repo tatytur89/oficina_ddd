@@ -153,6 +153,8 @@ def main():
     parser.add_argument('--expected-commit')
     parser.add_argument('--allow-local-snapshot', action='store_true')
     parser.add_argument('--validate-only', action='store_true')
+    parser.add_argument('--migrations-only', action='store_true',
+                        help='Apply the validated migration package without rolling out the API')
     args = parser.parse_args()
     directory = args.release_dir.absolute()
     manifest, migrations = validate(directory, args.expected_commit, args.allow_local_snapshot)
@@ -174,11 +176,17 @@ def main():
     with tempfile.TemporaryDirectory(prefix='oficina-api-release-') as temporary:
         for name, data in migrations.items():
             (Path(temporary) / name).write_bytes(data)
-        command([sys.executable, str(ROOT / 'scripts/deploy_local_kubernetes.py'),
+        deployment = [sys.executable, str(ROOT / 'scripts/deploy_local_kubernetes.py'),
             '--kubeconfig', config['kubeconfig'], '--context', config['context'],
             '--database-outputs', config['database_outputs'], '--api-env-file', config['api_env_file'],
-            '--migration-package', temporary, '--image', manifest['image']['tag']])
-    print('Validated release deployed; rollout evidence: target/kubernetes-local-deploy.json')
+            '--migration-package', temporary, '--image', manifest['image']['tag']]
+        if args.migrations_only:
+            deployment.append('--migrations-only')
+        command(deployment)
+    if args.migrations_only:
+        print('Validated migrations completed; API rollout was not requested. Evidence: target/kubernetes-local-deploy.json')
+    else:
+        print('Validated release deployed; rollout evidence: target/kubernetes-local-deploy.json')
 
 
 if __name__ == '__main__':
