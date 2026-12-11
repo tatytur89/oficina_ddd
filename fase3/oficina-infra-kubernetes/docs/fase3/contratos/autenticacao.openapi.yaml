@@ -1,0 +1,161 @@
+openapi: 3.0.3
+info:
+  title: Oficina - autenticacao serverless de clientes
+  version: 1.0.0
+  description: Contrato alvo da Fase 3. Implementacao ainda pendente. Nao altera o login administrativo existente.
+servers:
+  - url: http://localhost:8090
+    description: Gateway local planejado; Host oficina.local quando exigido pelo Ingress.
+paths:
+  /api/v1/auth/clientes/token:
+    post:
+      operationId: emitirTokenCliente
+      summary: Validar CPF e emitir JWT para cliente ativo
+      description: >-
+        Aceita CPF com 11 digitos ou mascara 000.000.000-00, com espacos externos
+        removidos. Normaliza removendo somente a mascara prevista, valida digitos
+        verificadores e consulta existencia/status. Nao aceitar letras ou caracteres
+        arbitrarios. CPF invalido resulta em 400; inexistente/inativo compartilham 401.
+        Esta operacao nao recebe usuario, senha ou clienteId.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CpfRequest'
+            example:
+              cpf: '52998224725'
+      responses:
+        '200':
+          description: JWT RS256 valido por 900 segundos, conforme ADR 001.
+          headers:
+            Cache-Control:
+              description: Resposta de token nao deve ser armazenada.
+              schema:
+                type: string
+                enum: [no-store]
+            Pragma:
+              schema:
+                type: string
+                enum: [no-cache]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: JSON invalido, campo ausente, formato ou digitos verificadores invalidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Cliente inexistente ou inativo; mesma resposta externa nos dois casos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: NAO_AUTORIZADO
+                message: Nao foi possivel autenticar o cliente.
+        '429':
+          description: >-
+            Throttling agregado por rota (alvo inicial 10 chamadas por segundo,
+            burst 20, melhor esforco). Corpo nativo do gateway, sem envelope
+            obrigatorio ou garantia de Retry-After. Nao representa limite por IP.
+        '503':
+          description: Banco ou emissao de token indisponivel; nenhum token emitido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /.well-known/jwks.json:
+    get:
+      operationId: consultarChavesPublicas
+      summary: Publicar chaves RSA publicas para validacao dos JWTs de cliente
+      security: []
+      responses:
+        '200':
+          description: Chaves publicas; nunca inclui parametros privados RSA.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    minItems: 1
+                    items:
+                      $ref: '#/components/schemas/PublicRsaKey'
+        '503':
+          description: Publicacao de chaves indisponivel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    CpfRequest:
+      type: object
+      additionalProperties: false
+      required: [cpf]
+      properties:
+        cpf:
+          type: string
+          minLength: 11
+          maxLength: 32
+          pattern: '^\s*([0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})\s*$'
+    TokenResponse:
+      type: object
+      additionalProperties: false
+      required: [access_token, token_type, expires_in, cliente_id]
+      properties:
+        access_token:
+          type: string
+          minLength: 1
+          description: JWT assinado, com claims e algoritmo definidos na ADR 001.
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          enum: [900]
+        cliente_id:
+          type: string
+          pattern: '^[1-9][0-9]*$'
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [REQUISICAO_INVALIDA, NAO_AUTORIZADO, LIMITE_EXCEDIDO, SERVICO_INDISPONIVEL]
+        message:
+          type: string
+          minLength: 1
+    PublicRsaKey:
+      type: object
+      additionalProperties: false
+      required: [kty, kid, use, alg, n, e]
+      properties:
+        kty:
+          type: string
+          enum: [RSA]
+        kid:
+          type: string
+          minLength: 1
+        use:
+          type: string
+          enum: [sig]
+        alg:
+          type: string
+          enum: [RS256]
+        n:
+          type: string
+          pattern: '^[A-Za-z0-9_-]+$'
+        e:
+          type: string
+          pattern: '^[A-Za-z0-9_-]+$'

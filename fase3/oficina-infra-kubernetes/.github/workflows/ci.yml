@@ -1,0 +1,65 @@
+name: Terraform CI
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observability-static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install observability configuration validator
+        run: python -m pip install -r local/observability/requirements-check.txt
+      - name: Validate local observability configuration without deployment
+        run: python local/observability/check_observability_config.py
+  gateway-static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install gateway configuration validator
+        run: python -m pip install -r local/gateway/requirements-check.txt
+      - name: Validate local gateway configuration without deployment
+        run: python local/gateway/check_gateway.py
+  validate:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        root: ["local/cluster", "local/addons", "cloud/platform", "cloud/addons"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+      - name: Check format
+        run: terraform fmt -check -recursive
+      - name: Initialize without backend
+        run: terraform -chdir=${{ matrix.root }} init -backend=false -input=false
+      - name: Validate configuration
+        run: terraform -chdir=${{ matrix.root }} validate -no-color
+  deploy-local:
+    needs: [validate, gateway-static, observability-static]
+    if: >-
+      vars.LOCAL_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: [self-hosted, Windows, X64, oficina-fase3]
+    timeout-minutes: 25
+    concurrency:
+      group: oficina-fase3-local-platform
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plan and update existing owned local platform
+        shell: powershell
+        run: python scripts/deploy_local_terraform.py --apply

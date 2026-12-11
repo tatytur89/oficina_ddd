@@ -1,0 +1,134 @@
+name: oficina-fase3-observability
+
+services:
+  storage-init:
+    image: grafana/grafana:13.3.0@sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205
+    user: '0:0'
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - >-
+        mkdir -p /data/tempo /data/loki /data/prometheus /data/grafana /data/otel;
+        chown -R 10001:10001 /data/tempo /data/loki /data/otel;
+        chown -R 65534:65534 /data/prometheus;
+        chown -R 472:472 /data/grafana
+    volumes:
+      - tempo_data:/data/tempo
+      - loki_data:/data/loki
+      - prometheus_data:/data/prometheus
+      - grafana_data:/data/grafana
+      - collector_data:/data/otel
+    network_mode: none
+    restart: 'no'
+
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    user: '65534:65534'
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=512MB
+    ports:
+      - '127.0.0.1:19090:9090'
+    volumes:
+      - ./prometheus/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./prometheus/alerts.yaml:/etc/prometheus/alerts.yaml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+    networks: [application]
+    mem_limit: 384m
+
+  grafana:
+    image: grafana/grafana:13.3.0@sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205
+    user: '472:472'
+    environment:
+      GF_SECURITY_ADMIN_USER: observability-admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Generate private .env with prepare_local.py}
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_LOG_MODE: console
+      GF_LOG_LEVEL: warn
+    ports:
+      - '127.0.0.1:18092:3000'
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+    networks: [application]
+    mem_limit: 512m
+
+  tempo:
+    image: grafana/tempo:2.10.10@sha256:12b0820f13ffa10ce956b6e9acc3b03f3cffded99109be6cc09d106fe56e5d38
+    user: '10001:10001'
+    command: [-config.file=/etc/tempo.yaml]
+    ports:
+      - '127.0.0.1:13200:3200'
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/var/tempo
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+    networks: [application]
+    mem_limit: 512m
+
+  loki:
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    user: '10001:10001'
+    command: [-config.file=/etc/loki.yaml]
+    ports:
+      - '127.0.0.1:13100:3100'
+    volumes:
+      - ./loki.yaml:/etc/loki.yaml:ro
+      - loki_data:/loki
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+    networks: [application]
+    mem_limit: 512m
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+    user: '10001:10001'
+    command: [--config=/etc/otelcol/config.yaml]
+    ports:
+      - '127.0.0.1:14317:4317'
+      - '127.0.0.1:14318:4318'
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - api_logs:/var/log/oficina:ro
+      - collector_data:/var/lib/otelcol
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+      tempo:
+        condition: service_started
+      loki:
+        condition: service_started
+    networks: [application]
+    mem_limit: 256m
+
+networks:
+  application:
+    external: true
+    name: ${DATABASE_NETWORK:?Provide the explicitly selected API Docker network}
+
+volumes:
+  api_logs:
+    external: true
+    name: ${API_LOG_VOLUME:-oficina-fase3-logs}
+  prometheus_data:
+  grafana_data:
+  tempo_data:
+  loki_data:
+  collector_data:

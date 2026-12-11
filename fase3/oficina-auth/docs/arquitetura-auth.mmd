@@ -1,0 +1,29 @@
+flowchart TB
+    caller[Cliente HTTP local]
+    local[Adaptador HTTP Java 21 - porta 18090]
+    event[Evento API Gateway HTTP v2 - implantacao cloud futura]
+    lambda[Adaptador Lambda POJO - evento/base64 testados]
+    core[AuthenticationService - validar CPF e decidir status]
+    cpf[Dominio CPF - formato e verificadores]
+    lookup[JDBC preparado - somente SELECT na view]
+    view[(auth_clientes_v1 - cliente_id cpf status)]
+    rsa[Assinador RS256 - TTL 900 - claims CLIENTE]
+    private[Privada de runtime - fora da imagem e Git]
+    public[JWKS - atual e adicionais estritamente publicas]
+    caller --> local
+    event -.-> lambda
+    local --> core
+    lambda --> core
+    core --> cpf
+    core --> lookup --> view
+    core --> rsa
+    private --> rsa
+    rsa --> public
+    local -->|GET sem banco| public
+    lambda -->|GET sem banco| public
+    ci[CI - OpenAPI e Maven verify e imagem e JAR]
+    ci --> artifact[JAR com dependencias - runtime local e handler Lambda]
+    artifact --> local
+    artifact --> lambda
+    next[Etapa 5 - gateway e validacao JWT na API principal]
+    public -.-> next

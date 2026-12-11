@@ -2,6 +2,14 @@
 
 Projeto Spring Boot desenvolvido para o Tech Challenge da FIAP.
 
+## Fase 3
+
+O codigo atualizado da Fase 3 esta em **[fase3/](fase3/README.md)**, dividido em quatro projetos: API, autenticacao, infraestrutura Kubernetes e banco. Esta branch publica os quatro diretorios no repositorio original; eles ainda nao foram publicados como quatro repositorios remotos independentes.
+
+Foram implementados e validados localmente autenticacao por CPF/JWT, autorizacao por cliente, migracoes e historico de status, observabilidade, Kubernetes isolado, gateway, HPA e entrega local de pacotes verificados. O workflow da Fase 3 executa CI dos quatro componentes nesta branch. O CD exige um runner privado e configuracao explicita; nao esta habilitado automaticamente por esta publicacao.
+
+Os arquivos na raiz abaixo deste guia preservam a aplicacao da Fase 2. Para compilar ou avaliar a versao da Fase 3, usar os diretorios e instrucoes de [fase3/README.md](fase3/README.md). Deploy em nuvem, separacao dos remotos e ativacao do runner continuam pendentes.
+
 ## Descrição
 
 Sistema de gestão para uma oficina mecânica, cobrindo cadastro de clientes, veículos, serviços e peças, além do fluxo completo de ordens de serviço (criação, diagnóstico, orçamento, execução e entrega). Aplicação Java com Spring Boot, usando Maven Wrapper para facilitar a execução sem precisar instalar Maven globalmente.

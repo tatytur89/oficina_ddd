@@ -1,0 +1,49 @@
+flowchart TB
+    user[Cliente ou administrador]
+    subgraph local[Laboratorio local - alvo]
+        traefik[Traefik no kind]
+        functionLocal[Function com adaptador HTTP local]
+        apiLocal[Aplicacao Hexagonal no kind]
+        pgLocal[(PostgreSQL local)]
+        traefik -->|CPF ou JWKS| functionLocal
+        traefik -->|API com JWT ou login admin| apiLocal
+        functionLocal -->|SELECT auth_clientes_v1| pgLocal
+        apiLocal --> pgLocal
+    end
+    subgraph cloud[AWS - homologacao e producao isoladas - alvo]
+        gateway[API Gateway HTTP - infra Kubernetes / entrada]
+        lambda[Lambda - projeto auth]
+        link[VPC Link e ALB interno]
+        eks[EKS com HPA - plataforma]
+        api[Aplicacao Hexagonal - projeto API]
+        rds[(RDS PostgreSQL - infra Banco)]
+        gateway -->|CPF ou JWKS| lambda
+        gateway -->|Rotas da aplicacao| link --> eks --> api
+        lambda -->|Rede privada e SELECT restrito| rds
+        api -->|Usuario da aplicacao| rds
+        api -->|Validacao RS256 com JWKS configurado| lambda
+    end
+    user --> traefik
+    user --> gateway
+    apiLocal -->|AFTER_COMMIT| smtp[SMTP existente]
+    api -->|AFTER_COMMIT| smtp
+    subgraph observability[Observabilidade - configuracao por ambiente]
+        otel[OpenTelemetry Collector]
+        metrics[Prometheus / metricas]
+        logs[Loki / logs JSON]
+        traces[Tempo / traces]
+        grafana[Grafana / dashboards e alertas]
+        otel --> metrics
+        otel --> logs
+        otel --> traces
+        metrics --> grafana
+        logs --> grafana
+        traces --> grafana
+    end
+    functionLocal -. Telemetria .-> otel
+    apiLocal -. Telemetria .-> otel
+    lambda -. Telemetria .-> otel
+    api -. Telemetria .-> otel
+    eks -. CPU memoria disponibilidade .-> otel
+    traefik -. Latencia e erros .-> otel
+    gateway -. Latencia e erros .-> otel

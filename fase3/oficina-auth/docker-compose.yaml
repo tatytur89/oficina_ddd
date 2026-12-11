@@ -1,0 +1,16 @@
+name: oficina-fase3-auth
+services:
+  auth:
+    build: .
+    user: '${AUTH_UID:-1001}:${AUTH_GID:-1001}'
+    env_file: .generated/auth.env
+    ports:
+      - '127.0.0.1:${AUTH_PORT:-18090}:8080'
+    volumes:
+      - ./.generated/keys:/run/keys:ro
+    networks:
+      - database
+networks:
+  database:
+    external: true
+    name: ${DATABASE_NETWORK:?Provide the explicit local database network in .env}

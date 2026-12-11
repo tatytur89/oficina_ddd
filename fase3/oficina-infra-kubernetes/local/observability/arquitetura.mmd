@@ -1,0 +1,22 @@
+flowchart LR
+    caller[Cliente local - gateway 18091]
+    api[API Compose - JVM e banco reais]
+    logvol[(Volume oficina-fase3-logs - JSON ECS)]
+    collector[OTel Collector - OTLP HTTP e arquivo readonly]
+    prometheus[Prometheus - scrape api:9090 a cada 5s]
+    tempo[Tempo - traces]
+    loki[Loki - logs OTLP]
+    grafana[Grafana - Viewer local 18092]
+    alerts[Regras Prometheus - disponibilidade e OS e integracoes]
+    caller --> api
+    api -->|traces OTLP HTTP4318| collector
+    api -->|JSON com correlation_id e trace ID| logvol
+    logvol -->|somente api.json - leitura| collector
+    collector --> tempo
+    collector --> loki
+    api -->|metricas tecnicas e SQL de negocio| prometheus
+    prometheus --> grafana
+    tempo --> grafana
+    loki --> grafana
+    prometheus --> alerts
+    alerts -->|estado visivel no painel e UI Prometheus| grafana

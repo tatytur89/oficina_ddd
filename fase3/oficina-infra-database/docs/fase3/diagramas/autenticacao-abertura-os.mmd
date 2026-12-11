@@ -1,0 +1,55 @@
+sequenceDiagram
+    autonumber
+    participant C as Cliente
+    participant G as Gateway
+    participant F as Function de autenticacao
+    participant B as PostgreSQL
+    participant A as Aplicacao
+    participant O as Coletor de observabilidade
+    C->>G: POST /api/v1/auth/clientes/token com CPF
+    G->>F: Requisicao com limite por rota e contexto W3C
+    F->>F: Normalizar e validar CPF
+    alt CPF invalido
+        F-->>C: 400 sem token
+    else CPF valido
+        F->>B: SELECT cliente_id, status em auth_clientes_v1
+        B-->>F: Resultado
+        alt Inexistente ou INATIVO
+            F-->>C: 401 generico sem token
+        else ATIVO
+            F->>F: Assinar RS256 com kid, ID e role CLIENTE
+            F-->>C: 200 access_token, expires_in 900, cliente_id
+        end
+    end
+    F-->>O: Metricas, logs e trace sem CPF ou token
+    Note over F,B: Dependencia indisponivel retorna 503; nunca autenticar por fallback
+    C->>G: POST /api/v1/ordens-servico com Bearer JWT
+    G->>A: Corpo atual e contexto W3C da nova requisicao
+    opt Chaves publicas ainda nao presentes no cache valido
+        A->>F: GET /.well-known/jwks.json via URI configurada
+        F-->>A: Somente chaves RSA publicas
+    end
+    A->>A: Validar assinatura, emissor, audience, tempo, perfil e IDs
+    alt Token invalido
+        A-->>C: 401 sem consultar banco
+    else Token valido
+        A->>B: Confirmar cliente ATIVO
+        B-->>A: Identidade e status
+        alt Cliente inexistente ou INATIVO
+            A-->>C: 401; dependencia indisponivel retorna 503
+        else clienteId enviado diferente do token
+            A-->>C: 403 sem criar OS
+        else Cliente autorizado
+            A->>B: Verificar propriedade do veiculo e consultar itens
+            B-->>A: Recursos
+            alt Veiculo inexistente ou de terceiro
+                A-->>C: 404 sem criar OS
+            else Recursos validos
+                A->>B: Transacao de abertura e itens com precos do servidor
+                B-->>A: Commit e ID unico
+                A-->>C: 201 OS RECEBIDA
+                Note over A,B: Preservar AFTER_COMMIT SMTP existente e futura telemetria transacional
+            end
+        end
+    end
+    A-->>O: Metricas, logs e trace sem dados sensiveis

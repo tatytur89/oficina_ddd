@@ -1,0 +1,41 @@
+name: Terraform CI
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        root: ["local/postgres", "cloud/database"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+      - name: Check format
+        run: terraform fmt -check -recursive
+      - name: Initialize without backend
+        run: terraform -chdir=${{ matrix.root }} init -backend=false -input=false
+      - name: Validate configuration
+        run: terraform -chdir=${{ matrix.root }} validate -no-color
+  deploy-local:
+    needs: [validate]
+    if: >-
+      vars.LOCAL_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: [self-hosted, Windows, X64, oficina-fase3]
+    timeout-minutes: 20
+    concurrency:
+      group: oficina-fase3-local-database
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plan and update existing isolated local database
+        shell: powershell
+        run: python scripts/deploy_local_terraform.py --apply

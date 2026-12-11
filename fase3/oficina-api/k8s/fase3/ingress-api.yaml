@@ -1,0 +1,88 @@
+{
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "Ingress",
+  "metadata": {
+    "name": "oficina-api",
+    "namespace": "oficina-fase3",
+    "labels": {
+      "app.kubernetes.io/part-of": "oficina-fase3",
+      "oficina.fiap.local/environment": "fase3"
+    },
+    "annotations": {
+      "traefik.ingress.kubernetes.io/router.entrypoints": "web",
+      "traefik.ingress.kubernetes.io/router.priority": "10"
+    }
+  },
+  "spec": {
+    "ingressClassName": "traefik",
+    "rules": [
+      {
+        "host": "oficina-fase3.local",
+        "http": {
+          "paths": [
+            {
+              "path": "/api/v1",
+              "pathType": "Prefix",
+              "backend": {
+                "service": {
+                  "name": "oficina-api",
+                  "port": {
+                    "number": 8080
+                  }
+                }
+              }
+            },
+            {
+              "path": "/swagger-ui",
+              "pathType": "Prefix",
+              "backend": {
+                "service": {
+                  "name": "oficina-api",
+                  "port": {
+                    "number": 8080
+                  }
+                }
+              }
+            },
+            {
+              "path": "/swagger-ui.html",
+              "pathType": "Exact",
+              "backend": {
+                "service": {
+                  "name": "oficina-api",
+                  "port": {
+                    "number": 8080
+                  }
+                }
+              }
+            },
+            {
+              "path": "/v3/api-docs",
+              "pathType": "Prefix",
+              "backend": {
+                "service": {
+                  "name": "oficina-api",
+                  "port": {
+                    "number": 8080
+                  }
+                }
+              }
+            },
+            {
+              "path": "/acompanhamento",
+              "pathType": "Prefix",
+              "backend": {
+                "service": {
+                  "name": "oficina-api",
+                  "port": {
+                    "number": 8080
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

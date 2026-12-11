@@ -1,0 +1,18 @@
+flowchart LR
+    client[Cliente local]
+    subgraph local[Laboratorio HTTP em loopback - etapa 5]
+        entry[127.0.0.1:18091 - Traefik file provider]
+        constant[Headers: X-Oficina-Rate-Key recebe cpf-login]
+        limit[RateLimit: 10 por segundo e burst 20]
+        auth[auth:8080 - Function Java 21]
+        api[api:8080 - aplicacao valida JWT e autorizacao]
+        db[(PostgreSQL na rede externa explicita)]
+        entry -->|POST exato token| constant --> limit --> auth
+        entry -->|GET exato JWKS sem limiter| auth
+        entry -->|APIs Swagger acompanhamento| api
+        auth -->|SELECT restrito na view| db
+        api --> db
+    end
+    client --> entry
+    blocked[actuator e caminhos nao declarados: sem rota]
+    entry -. 404 .-> blocked

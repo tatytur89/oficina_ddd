@@ -1,0 +1,49 @@
+groups:
+  - name: oficina-local
+    interval: 5s
+    rules:
+      - alert: OficinaApiIndisponivel
+        expr: up{job="oficina-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          environment: local
+        annotations:
+          summary: API nao pode ser coletada pelo Prometheus
+          description: A coleta de api:9090 falha ha pelo menos 30s; conferir processo, rede e healthchecks internos.
+      - alert: OficinaFalhaProcessamentoOS
+        expr: sum by (operacao) (increase(oficina_os_processamento_erros_total{job="oficina-api"}[5m])) > 0
+        for: 0s
+        labels:
+          severity: warning
+          environment: local
+        annotations:
+          summary: Falha tecnica no processamento de OS
+          description: Conferir logs e traces correlacionados da operacao; o contador nao deve incluir recusas de orcamento como falha tecnica.
+      - alert: OficinaFalhaIntegracao
+        expr: sum by (integracao) (increase(oficina_integracao_requisicoes_total{job="oficina-api",resultado="erro"}[5m])) > 0
+        for: 0s
+        labels:
+          severity: warning
+          environment: local
+        annotations:
+          summary: Erro em integracao externa
+          description: Conferir SMTP ou JWKS sem expor credenciais nem destinatarios.
+      - alert: OficinaOSDemorada
+        expr: max by (status) (oficina_os_status_mais_antiga_seconds{job="oficina-api"}) > 86400
+        for: 30s
+        labels:
+          severity: warning
+          environment: local
+        annotations:
+          summary: OS ativa permanece no status por mais de um dia
+          description: Limite local demonstrativo de 86400 segundos; revisar limiares por status antes da nuvem.
+      - alert: BusinessMetricsQueryUnavailable
+        expr: oficina_observabilidade_consulta_sucesso{job="oficina-api"} == 0
+        for: 30s
+        labels:
+          severity: warning
+          environment: local
+        annotations:
+          summary: Consulta SQL das metricas de negocio indisponivel
+          description: Gauges historicos podem apresentar o ultimo snapshot conhecido; nao tratar valores em cache como dados atuais.

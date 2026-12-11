@@ -1,0 +1,11 @@
+{
+  "apiVersion": "v1",
+  "kind": "Namespace",
+  "metadata": {
+    "name": "oficina-fase3",
+    "labels": {
+      "app.kubernetes.io/part-of": "oficina-fase3",
+      "oficina.fiap.local/environment": "fase3"
+    }
+  }
+}

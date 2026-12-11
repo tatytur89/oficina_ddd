@@ -1,0 +1,4 @@
+aws_region = "sa-east-1"
+project_name = "oficina"
+environment = "dev"
+cluster_admin_cidrs = ["REPLACE_WITH_YOUR_PUBLIC_IP/32"]

@@ -1,0 +1,23 @@
+{
+  "apiVersion":"apps/v1","kind":"Deployment",
+  "metadata":{"name":"oficina-auth","namespace":"oficina-fase3","labels":{"app.kubernetes.io/name":"oficina-auth","app.kubernetes.io/part-of":"oficina-fase3"}},
+  "spec":{"replicas":1,"selector":{"matchLabels":{"app":"oficina-auth"}},
+    "template":{"metadata":{"labels":{"app":"oficina-auth","app.kubernetes.io/name":"oficina-auth","app.kubernetes.io/part-of":"oficina-fase3"}},"spec":{
+      "automountServiceAccountToken":false,
+      "securityContext":{"runAsNonRoot":true,"runAsUser":1001,"runAsGroup":1001,"fsGroup":1001,"seccompProfile":{"type":"RuntimeDefault"}},
+      "containers":[{"name":"auth","image":"oficina-auth:fase3-local","imagePullPolicy":"Never",
+        "ports":[{"name":"http","containerPort":8080}],
+        "envFrom":[{"secretRef":{"name":"oficina-auth-runtime"}}],
+        "env":[{"name":"AUTH_HTTP_BIND","value":"0.0.0.0"},{"name":"AUTH_HTTP_PORT","value":"8080"},
+          {"name":"AUTH_ISSUER","value":"urn:oficina:auth:local"},{"name":"AUTH_PRIVATE_KEY_FILE","value":"/run/keys/private.pem"},
+          {"name":"AUTH_PUBLIC_KEY_FILE","value":"/run/keys/public.pem"},{"name":"JAVA_TOOL_OPTIONS","value":"-XX:MaxRAMPercentage=60"}],
+        "volumeMounts":[{"name":"keys","mountPath":"/run/keys","readOnly":true},{"name":"tmp","mountPath":"/tmp"}],
+        "securityContext":{"readOnlyRootFilesystem":true,"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},
+        "resources":{"requests":{"cpu":"50m","memory":"96Mi"},"limits":{"cpu":"500m","memory":"256Mi"}},
+        "startupProbe":{"httpGet":{"path":"/.well-known/jwks.json","port":"http"},"periodSeconds":3,"failureThreshold":40},
+        "readinessProbe":{"httpGet":{"path":"/.well-known/jwks.json","port":"http"},"periodSeconds":5},
+        "livenessProbe":{"httpGet":{"path":"/.well-known/jwks.json","port":"http"},"periodSeconds":10}
+      }],
+      "volumes":[{"name":"keys","secret":{"secretName":"oficina-auth-keys","defaultMode":288}},{"name":"tmp","emptyDir":{}}]
+    }}}
+}

@@ -1,0 +1,54 @@
+name: oficina-fase3-local
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: oficina_db
+      POSTGRES_USER: oficina_user
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Generate .env with scripts/create_local_env.py}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U oficina_user -d oficina_db']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  migrations:
+    image: postgres:16
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: '5432'
+      PGDATABASE: oficina_db
+      PGUSER: oficina_user
+      PGPASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Generate .env}
+    volumes:
+      - ./target/migrations:/migrations:ro
+    command: [sh, /migrations/migrate.sh]
+    restart: 'no'
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    ports:
+      - '127.0.0.1:${API_PORT:-18089}:8080'
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/oficina_db
+      SPRING_DATASOURCE_USERNAME: oficina_user
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Generate .env}
+      JWT_SECRET: ${JWT_SECRET:?Generate .env}
+      ADMIN_USER: ${ADMIN_USER:?Generate .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Generate .env}
+      APP_NOTIFICATIONS_EMAIL_ENABLED: 'false'
+      CLIENT_AUTH_ENABLED: ${CLIENT_AUTH_ENABLED:-true}
+      CLIENT_AUTH_ISSUER: urn:oficina:auth:local
+      CLIENT_AUTH_JWKS_URI: ${CLIENT_AUTH_JWKS_URI:-http://auth:8080/.well-known/jwks.json}
+volumes:
+  postgres_data:

@@ -1,0 +1,33 @@
+# Optional local telemetry. Start the infrastructure stack on the same Docker network.
+services:
+  telemetry-log-init:
+    image: oficina-fase3-local-api
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    user: '0:0'
+    entrypoint: [sh, -c]
+    command: ['mkdir -p /var/log/oficina && chown 1001:1001 /var/log/oficina && chmod 755 /var/log/oficina']
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - telemetry_logs:/var/log/oficina
+    restart: 'no'
+  api:
+    depends_on:
+      telemetry-log-init:
+        condition: service_completed_successfully
+    environment:
+      LOGGING_FILE_NAME: /var/log/oficina/api.json
+      OTEL_TRACES_ENABLED: 'true'
+      MANAGEMENT_SERVER_PORT: '9090'
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: '1.0'
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+    volumes:
+      - telemetry_logs:/var/log/oficina
+volumes:
+  telemetry_logs:
+    name: oficina-fase3-logs

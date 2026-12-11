@@ -1,0 +1,153 @@
+name: Fase 3 CI
+
+# GitHub does not discover workflows below fase3/<project>/.github/workflows.
+# This hosted-only wrapper validates the exported projects in this repository.
+# It does not provision infrastructure, deploy locally, or create four remote repos.
+on:
+  push:
+    branches: [isac]
+  pull_request:
+    branches: [isac, dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase3-source-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate ${{ matrix.component }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: oficina-api
+            java: true
+            terraform: false
+            terraform-roots: ''
+          - component: oficina-auth
+            java: true
+            terraform: false
+            terraform-roots: ''
+          - component: oficina-infra-kubernetes
+            java: false
+            terraform: true
+            terraform-roots: 'local/cluster local/addons cloud/platform cloud/addons'
+          - component: oficina-infra-database
+            java: false
+            terraform: true
+            terraform-roots: 'local/postgres cloud/database'
+    defaults:
+      run:
+        shell: bash
+        working-directory: fase3/${{ matrix.component }}
+    env:
+      APP_NOTIFICATIONS_EMAIL_ENABLED: 'false'
+      TF_IN_AUTOMATION: 'true'
+      TF_INPUT: 'false'
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - name: Checkout source snapshot
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Parse source and nested workflow definitions
+        run: |
+          python -m pip install PyYAML==6.0.4
+          python -m compileall -q scripts
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          files = sorted(Path('.github/workflows').glob('*.yml')) + sorted(Path('.github/workflows').glob('*.yaml'))
+          assert files, 'Project workflows must remain present for later independent repositories'
+          for file in files:
+              workflow = yaml.load(file.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
+              assert isinstance(workflow, dict) and workflow.get('on') and isinstance(workflow.get('jobs'), dict), file.name
+              for job in workflow['jobs'].values():
+                  assert isinstance(job, dict) and (isinstance(job.get('steps'), list) or isinstance(job.get('uses'), str)), file.name
+          print('Nested workflow YAML parsed; execution is handled by this root wrapper.')
+          PY
+      - name: Set up Java 21
+        if: matrix.java
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: fase3/${{ matrix.component }}/pom.xml
+      - name: Validate Auth OpenAPI and release gates
+        if: matrix.component == 'oficina-auth'
+        run: |
+          python -m pip install -r requirements-ci.txt
+          python scripts/check_openapi.py
+          python -m unittest discover -s scripts/tests -v
+      - name: Verify Java application or Function
+        if: matrix.java
+        run: sh ./mvnw -B verify -Ddependency-check.skip=true
+      - name: Run API critical flows on disposable PostgreSQL
+        if: matrix.component == 'oficina-api'
+        run: python scripts/check_postgres_flows.py
+      - name: Set up Kubernetes manifest renderer
+        if: matrix.component == 'oficina-api'
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.34.1
+      - name: Validate API manifests and application-owned migrations
+        if: matrix.component == 'oficina-api'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in Path('k8s/fase3').glob('*.yaml'):
+              if path.name != 'kustomization.yaml':
+                  json.loads(path.read_text(encoding='utf-8'))
+          PY
+          kubectl kustomize k8s/fase3 > "$RUNNER_TEMP/oficina-fase3-rendered.yaml"
+          python scripts/package_migrations.py
+      - name: Build and validate a secret-free Java release without deployment
+        if: matrix.java
+        run: |
+          python scripts/package_release.py --commit "$GITHUB_SHA" --build-image --output target/release
+          python scripts/deploy_release.py --release-dir target/release --expected-commit "$GITHUB_SHA" --validate-only
+      - name: Set up Terraform for static validation
+        if: matrix.terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+      - name: Validate Terraform roots without backend or apply
+        if: matrix.terraform
+        env:
+          TERRAFORM_ROOTS: ${{ matrix.terraform-roots }}
+        run: |
+          terraform fmt -check -recursive
+          for root in $TERRAFORM_ROOTS; do
+            terraform -chdir="$root" init -backend=false -input=false -no-color
+            terraform -chdir="$root" validate -no-color
+          done
+      - name: Validate gateway and observability configuration without starting services
+        if: matrix.component == 'oficina-infra-kubernetes'
+        run: |
+          python -m pip install -r local/gateway/requirements-check.txt -r local/observability/requirements-check.txt
+          python local/gateway/check_gateway.py
+          python local/observability/check_observability_config.py
+      - name: Publish only test reports and sanitized PostgreSQL summary
+        if: ${{ always() && matrix.java }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase3-${{ matrix.component }}-checks-${{ github.sha }}
+          path: |
+            fase3/${{ matrix.component }}/target/surefire-reports/*.xml
+            fase3/${{ matrix.component }}/target/site/jacoco/jacoco.xml
+            fase3/${{ matrix.component }}/target/postgres-flows-summary.json
+          if-no-files-found: ignore
+          retention-days: 7

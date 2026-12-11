@@ -1,0 +1,6 @@
+aws_region = "sa-east-1"
+project_name = "oficina"
+environment = "dev"
+vpc_id = "REPLACE_WITH_PLATFORM_OUTPUT"
+database_subnet_ids = ["REPLACE_SUBNET_A", "REPLACE_SUBNET_B"]
+allowed_client_security_group_ids = ["REPLACE_APPLICATION_GROUP", "REPLACE_AUTH_GROUP"]

@@ -1,0 +1,20 @@
+flowchart LR
+    subgraph Local
+        cluster[local/cluster: kind e kubeconfig proprio]
+        addons[local/addons: Traefik e metrics-server]
+        cluster --> addons
+    end
+    subgraph AWS_planejado
+        platform[cloud/platform: VPC e EKS]
+        groups[Grupos tecnicos app e Function]
+        controllers[cloud/addons: ALB Controller e metricas]
+        platform --> groups
+        platform --> controllers
+        entry[Entrada futura: HTTP Gateway e VPC Link]
+        entry -.-> controllers
+    end
+    platform -->|IDs nao secretos| database[Repo infraestrutura Banco]
+    groups -->|IDs| auth[Repo Function]
+    cluster -->|kubeconfig explicito| localdb[Repo Banco local]
+    app[Repo aplicacao: Deployments e HPA] --> cluster
+    app --> platform

@@ -1,0 +1,13 @@
+target/
+.generated/
+.env
+.env.*
+!.env.example
+k8s/local/secret.env
+k8s/local/mail.env
+*.log
+*.pem
+*.key
+.idea/
+.vscode/
+__pycache__/

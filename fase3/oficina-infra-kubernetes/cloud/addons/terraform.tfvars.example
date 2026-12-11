@@ -1,0 +1,4 @@
+aws_region = "sa-east-1"
+cluster_name = "REPLACE_WITH_PLATFORM_OUTPUT"
+vpc_id = "REPLACE_WITH_PLATFORM_OUTPUT"
+controller_role_arn = "REPLACE_WITH_PLATFORM_OUTPUT"

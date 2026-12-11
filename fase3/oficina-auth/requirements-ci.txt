@@ -1,0 +1,3 @@
+# Versoes utilizadas na validacao local do contrato.
+openapi-spec-validator==0.9.0
+PyYAML==6.0.4

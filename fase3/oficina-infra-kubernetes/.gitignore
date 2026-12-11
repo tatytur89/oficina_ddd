@@ -1,0 +1,13 @@
+**/.terraform/
+**/.generated/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfplan
+**/*.tfvars
+**/*.tfvars.json
+**/backend*.hcl
+**/secret.env
+*.log
+
+**/__pycache__/
+*.pyc

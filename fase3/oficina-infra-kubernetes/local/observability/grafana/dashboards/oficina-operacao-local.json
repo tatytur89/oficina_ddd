@@ -1,0 +1,584 @@
+{
+  "uid": "oficina-operacao-local",
+  "title": "Oficina - operacao local",
+  "description": "Etapa 7: telemetria local da API, negocio, logs e traces; Kubernetes e cloud possuem validacoes proprias.",
+  "tags": [
+    "oficina",
+    "local",
+    "fase3"
+  ],
+  "timezone": "America/Sao_Paulo",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "5s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Escopo do laboratorio",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "API Compose: CPU/memoria abaixo sao do processo/JVM, nao dos nos Kubernetes. Volume diario e duracoes usam SQL persistido; contadores tecnicos podem reiniciar. Logs e traces disponiveis no Explore via Loki e Tempo. Alertas: painel abaixo e Prometheus /alerts; sem notificacoes externas."
+      }
+    },
+    {
+      "id": 2,
+      "title": "API disponivel (scrape)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 5,
+        "h": 4
+      },
+      "description": "1 = coleta bem-sucedida. Nao substitui um monitor externo de uptime.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(up{job=\"oficina-api\"})",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Uptime do processo",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 3,
+        "w": 5,
+        "h": 4
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(process_uptime_seconds{job=\"oficina-api\"})",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "OS criadas hoje - Sao Paulo",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 3,
+        "w": 5,
+        "h": 4
+      },
+      "description": "Gauge SQL global do dia America/Sao_Paulo; max evita duplicar entre replicas.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(oficina_os_criadas_dia{job=\"oficina-api\"})",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "title": "CPU maxima do processo",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 3,
+        "w": 5,
+        "h": 4
+      },
+      "description": "Fracao de CPU do processo observado; nao e CPU de no Kubernetes.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(process_cpu_usage{job=\"oficina-api\"})",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Latencia media HTTP",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 6
+      },
+      "description": "Media ponderada por requisicoes; nao e percentil p95.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_requests_seconds_sum{job=\"oficina-api\",uri!~\"/actuator.*\"}[2m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"oficina-api\",uri!~\"/actuator.*\"}[2m])), 0.000000001)",
+          "legendFormat": "",
+          "instant": false
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 7,
+      "title": "Heap JVM usado",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 6
+      },
+      "description": "Total das JVMs observadas. Nao representa memoria de todos os Pods/nos.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(jvm_memory_used_bytes{job=\"oficina-api\",area=\"heap\"})",
+          "legendFormat": "",
+          "instant": false
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 8,
+      "title": "Tempo medio concluido por status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 6
+      },
+      "description": "Historico SQL dos intervalos concluidos; reentradas contam separadamente e legados sem historico nao recebem tempo ficticio.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (status) (oficina_os_tempo_status_seconds_sum{job=\"oficina-api\"}) / clamp_min(max by (status) (oficina_os_tempo_status_seconds_count{job=\"oficina-api\"}), 1)",
+          "legendFormat": "{{status}}",
+          "instant": false
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 9,
+      "title": "Maior permanencia ativa por status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 6
+      },
+      "description": "Base para alerta local de OS acima de 86400 segundos; limiar de demonstracao.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (status) (oficina_os_status_mais_antiga_seconds{job=\"oficina-api\"})",
+          "legendFormat": "{{status}}",
+          "instant": false
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 10,
+      "title": "Falhas tecnicas de OS em 5 minutos",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 6
+      },
+      "description": "Recusa de orcamento e CPF invalido nao sao por si falhas tecnicas.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (operacao) (increase(oficina_os_processamento_erros_total{job=\"oficina-api\"}[5m]))",
+          "legendFormat": "{{operacao}}",
+          "instant": false
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 11,
+      "title": "Erros de integracao em 5 minutos",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 6
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (integracao) (increase(oficina_integracao_requisicoes_total{job=\"oficina-api\",resultado=\"erro\"}[5m]))",
+          "legendFormat": "{{integracao}}",
+          "instant": false
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 12,
+      "title": "HTTP requisicoes por segundo",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 6
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (method, status) (rate(http_server_requests_seconds_count{job=\"oficina-api\",uri!~\"/actuator.*\"}[2m]))",
+          "legendFormat": "{{method}} {{status}}",
+          "instant": false
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 13,
+      "title": "Alertas ativos - Prometheus",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 6
+      },
+      "description": "Regras avaliadas pelo Prometheus. Nao implica envio de e-mail ou Slack.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ALERTS{environment=\"local\",alertstate=\"firing\"}",
+          "legendFormat": "{{alertname}}",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 14,
+      "title": "Logs JSON da API",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"oficina-api\"} | json",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "description": "Use correlation_id e trace ID no Explore; nao registrar CPF, token, senha ou destinatario."
+    },
+    {
+      "id": 15,
+      "title": "Traces recentes",
+      "type": "table",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "description": "Busca de traces locais. Links TraceID nos logs abrem Tempo; autenticacao e chamada posterior podem ser traces distintos."
+    },
+    {
+      "id": 16,
+      "title": "SQL das metricas",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 3,
+        "w": 4,
+        "h": 4
+      },
+      "description": "1 = consultas SQL disponiveis em todas as replicas; 0 = snapshot potencialmente antigo. Scrape UP sozinho nao garante atualidade dos dados de negocio.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min(oficina_observabilidade_consulta_sucesso{job=\"oficina-api\"})",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Prometheus alertas",
+      "url": "http://127.0.0.1:19090/alerts",
+      "targetBlank": true
+    },
+    {
+      "title": "Grafana Explore",
+      "url": "http://127.0.0.1:18092/explore",
+      "targetBlank": true
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}

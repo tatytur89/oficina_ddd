@@ -1,0 +1,40 @@
+{
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "Ingress",
+  "metadata": {
+    "name": "oficina-auth-jwks",
+    "namespace": "oficina-fase3",
+    "labels": {
+      "app.kubernetes.io/part-of": "oficina-fase3",
+      "oficina.fiap.local/environment": "fase3"
+    },
+    "annotations": {
+      "traefik.ingress.kubernetes.io/router.entrypoints": "web",
+      "traefik.ingress.kubernetes.io/router.priority": "100"
+    }
+  },
+  "spec": {
+    "ingressClassName": "traefik",
+    "rules": [
+      {
+        "host": "oficina-fase3.local",
+        "http": {
+          "paths": [
+            {
+              "path": "/.well-known/jwks.json",
+              "pathType": "Exact",
+              "backend": {
+                "service": {
+                  "name": "oficina-auth",
+                  "port": {
+                    "number": 8080
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

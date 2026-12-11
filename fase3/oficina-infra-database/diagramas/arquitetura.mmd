@@ -1,0 +1,9 @@
+flowchart LR
+    platform[Repo Kubernetes: VPC e sub-redes] -->|IDs versionados| rds[cloud/database: RDS privado]
+    groups[Grupos tecnicos preexistentes app e Function] -->|5432 restrito| rds
+    rds --> secret[Secrets Manager: senha mestra gerenciada]
+    cluster[Cluster local proprio] --> pg[local/postgres: StatefulSet e Service]
+    pg --> pvc[PVC Retain e PG16 novo]
+    app[Repo API: Job e pacote de migracoes] -->|contrato de conexao e Secret| pg
+    app -->|schema versionado| rds
+    auth[Repo Function: somente interface SQL futura] -.-> rds

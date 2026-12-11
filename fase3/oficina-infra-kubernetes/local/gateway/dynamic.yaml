@@ -1,0 +1,47 @@
+http:
+  routers:
+    cpf-token:
+      entryPoints: [web]
+      rule: 'Path(`/api/v1/auth/clientes/token`) && Method(`POST`)'
+      priority: 300
+      service: authentication
+      middlewares:
+        - cpf-rate-key
+        - cpf-rate-limit
+    public-jwks:
+      entryPoints: [web]
+      rule: 'Path(`/.well-known/jwks.json`) && Method(`GET`)'
+      priority: 300
+      service: authentication
+    application:
+      entryPoints: [web]
+      rule: >-
+        Path(`/api/v1`) || (PathPrefix(`/api/v1/`) && !Path(`/api/v1/auth/clientes/token`))
+        || Path(`/swagger-ui`) || Path(`/swagger-ui.html`) || PathPrefix(`/swagger-ui/`)
+        || Path(`/v3/api-docs`) || PathPrefix(`/v3/api-docs/`)
+        || Path(`/acompanhamento`) || PathPrefix(`/acompanhamento/`)
+      priority: 100
+      service: application
+
+  middlewares:
+    cpf-rate-key:
+      headers:
+        customRequestHeaders:
+          X-Oficina-Rate-Key: cpf-login
+    cpf-rate-limit:
+      rateLimit:
+        average: 10
+        period: 1s
+        burst: 20
+        sourceCriterion:
+          requestHeaderName: X-Oficina-Rate-Key
+
+  services:
+    authentication:
+      loadBalancer:
+        servers:
+          - url: http://auth:8080
+    application:
+      loadBalancer:
+        servers:
+          - url: http://api:8080

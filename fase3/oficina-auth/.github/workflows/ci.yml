@@ -1,0 +1,94 @@
+name: Authentication CI and local delivery
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth-ci-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      - name: Install contract validation dependencies
+        run: python -m pip install -r requirements-ci.txt
+      - name: Validate OpenAPI and local release gates
+        run: |
+          python scripts/check_openapi.py
+          python -m unittest discover -s scripts/tests -v
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Test and package Java 21 Function
+        run: sh ./mvnw -B verify
+      - name: Build and package immutable release without runtime secrets
+        run: python scripts/package_release.py --commit "${{ github.sha }}" --build-image
+      - name: Verify release before publishing
+        run: python scripts/deploy_release.py --release-dir target/release --expected-commit "${{ github.sha }}" --validate-only
+      - name: Publish validated release
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-release-${{ github.sha }}
+          path: target/release/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Publish test evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auth-test-evidence-${{ github.sha }}
+          path: target/surefire-reports/*.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  local-delivery:
+    name: Deliver tested Auth release to local Kubernetes
+    needs: verify
+    if: ${{ vars.LOCAL_CD_ENABLED == 'true' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') }}
+    runs-on: [self-hosted, Windows, X64, oficina-fase3]
+    timeout-minutes: 20
+    concurrency:
+      group: auth-local-cd-oficina-fase3
+      cancel-in-progress: false
+    steps:
+      - name: Checkout the same tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download release from this successful verification job
+        uses: actions/download-artifact@v4
+        with:
+          name: auth-release-${{ github.sha }}
+          path: ${{ runner.temp }}/auth-release-${{ github.run_id }}
+      - name: Check release without accessing private machine configuration
+        shell: powershell
+        run: |
+          python scripts/deploy_release.py --release-dir "${{ runner.temp }}/auth-release-${{ github.run_id }}" --expected-commit "${{ github.sha }}" --validate-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Deploy using the explicitly configured local machine
+        shell: powershell
+        run: |
+          python scripts/deploy_release.py --release-dir "${{ runner.temp }}/auth-release-${{ github.run_id }}" --expected-commit "${{ github.sha }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

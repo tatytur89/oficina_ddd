@@ -1,0 +1,140 @@
+name: Application CI
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres-flows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APP_NOTIFICATIONS_EMAIL_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Run critical flows against disposable PostgreSQL
+        run: python scripts/check_postgres_flows.py
+      - name: Publish PostgreSQL regression evidence
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: postgres-flows-${{ github.sha }}
+          path: |
+            target/postgres-*
+          if-no-files-found: ignore
+          retention-days: 7
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APP_NOTIFICATIONS_EMAIL_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check Python syntax and JSON manifests
+        run: |
+          python -m compileall -q scripts
+          python -c "import json,pathlib; [json.loads(p.read_text()) for p in pathlib.Path('k8s/fase3').glob('*.yaml') if p.name != 'kustomization.yaml']"
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.34.1
+      - name: Render isolated Phase 3 manifests
+        run: kubectl kustomize k8s/fase3 > /tmp/oficina-fase3.yaml
+      - name: Verify existing application and coverage
+        run: |
+          chmod +x mvnw
+          ./mvnw -B verify -Ddependency-check.skip=true
+      - name: Package application-owned migrations
+        run: python scripts/package_migrations.py
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: application-evidence-${{ github.sha }}
+          path: |
+            target/surefire-reports/*.xml
+            target/site/jacoco/
+            target/oficina-migrations.tar.gz
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Preserve tested JAR for release
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: tested-api-jar-${{ github.sha }}
+          path: target/*.jar
+          if-no-files-found: error
+          retention-days: 3
+  release:
+    needs: [verify, postgres-flows]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: tested-api-jar-${{ github.sha }}
+          path: target
+      - name: Package tested JAR and runtime image (no Maven)
+        run: python scripts/package_release.py --commit ${{ github.sha }} --build-image --output target/release
+      - name: Validate release offline
+        run: python scripts/deploy_release.py --release-dir target/release --expected-commit ${{ github.sha }} --validate-only
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: oficina-api-release-${{ github.sha }}
+          path: target/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  deploy-local:
+    needs: release
+    if: vars.LOCAL_CD_ENABLED == 'true' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: [self-hosted, Windows, X64, oficina-fase3]
+    timeout-minutes: 20
+    concurrency:
+      group: local-cd-oficina-api-fase3
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: oficina-api-release-${{ github.sha }}
+          path: target/release
+      - name: Deploy exact tested release
+        shell: powershell
+        run: |
+          python scripts/deploy_release.py --release-dir target/release --expected-commit ${{ github.sha }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: local-api-rollout-${{ github.sha }}
+          path: target/kubernetes-local-deploy.json
+          if-no-files-found: ignore
+          retention-days: 7

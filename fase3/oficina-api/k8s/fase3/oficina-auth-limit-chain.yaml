@@ -1,0 +1,24 @@
+{
+  "apiVersion": "traefik.io/v1alpha1",
+  "kind": "Middleware",
+  "metadata": {
+    "name": "oficina-auth-limit-chain",
+    "namespace": "oficina-fase3",
+    "labels": {
+      "app.kubernetes.io/part-of": "oficina-fase3",
+      "oficina.fiap.local/environment": "fase3"
+    }
+  },
+  "spec": {
+    "chain": {
+      "middlewares": [
+        {
+          "name": "oficina-auth-limit-header"
+        },
+        {
+          "name": "oficina-auth-rate-limit"
+        }
+      ]
+    }
+  }
+}
