@@ -1,0 +1,94 @@
+erDiagram
+    clientes {
+        bigint id PK
+        varchar nome
+        varchar documento UK "NOT NULL, CPF ou CNPJ normalizado"
+        varchar email
+        varchar telefone
+        varchar status "ATIVO ou INATIVO, default ATIVO"
+    }
+    veiculos {
+        bigint id PK
+        varchar marca
+        varchar modelo
+        integer ano
+        varchar placa UK
+        bigint cliente_id "NOT NULL, relacao logica sem FK SQL"
+    }
+    servicos {
+        bigint id PK
+        varchar nome UK
+        varchar descricao
+        numeric preco "38_2"
+        varchar tipo
+        integer tempo_estimado_minutos
+    }
+    pecas {
+        bigint id PK
+        varchar nome
+        varchar descricao
+        varchar codigo UK
+        numeric preco "38_2"
+        integer quantidade_estoque
+        integer estoque_minimo
+    }
+    usuarios {
+        bigint id PK
+        varchar username UK
+        varchar password "hash, nao credencial em texto"
+        varchar role
+    }
+    ordens_servico {
+        bigint id PK
+        bigint cliente_id "NOT NULL, sem FK SQL"
+        bigint veiculo_id "NOT NULL, sem FK SQL"
+        varchar status
+        timestamp data_abertura "sem timezone"
+        timestamp data_prevista_entrega "sem timezone, nullable"
+        timestamp data_conclusao "sem timezone, nullable"
+        varchar observacoes
+        numeric valor_servicos "38_2"
+        numeric valor_pecas "38_2"
+        numeric valor_total "38_2"
+        varchar chave_acesso "capacidade secreta, nao e JWT"
+        integer nota_avaliacao
+        varchar comentario_avaliacao
+        bigint versao_orcamento
+        boolean decisao_orcamento
+        timestamp excluida_em "V002, sem timezone, nullable"
+    }
+    servicos_os {
+        bigint id PK
+        bigint servico_id "snapshot ID, sem FK ao catalogo"
+        varchar nome_servico "snapshot"
+        integer quantidade
+        numeric preco_unitario "snapshot 38_2"
+        numeric valor_total "38_2"
+        bigint ordem_servico_id FK "nullable no DDL V001"
+    }
+    pecas_os {
+        bigint id PK
+        bigint peca_id "snapshot ID, sem FK ao catalogo"
+        varchar nome_peca "snapshot"
+        varchar codigo_peca "snapshot"
+        integer quantidade
+        numeric preco_unitario "snapshot 38_2"
+        numeric valor_total "38_2"
+        bigint ordem_servico_id FK "nullable no DDL V001"
+    }
+    historico_status_os {
+        bigint id PK
+        bigint ordem_servico_id FK "NOT NULL"
+        varchar status "seis estados, CHECK"
+        timestamptz inicio
+        timestamptz fim "nullable, fim maior ou igual inicio"
+        boolean inicio_conhecido "default TRUE, legado FALSE"
+    }
+    clientes ||..o{ veiculos : "logica cliente_id"
+    clientes ||..o{ ordens_servico : "logica cliente_id"
+    veiculos ||..o{ ordens_servico : "logica veiculo_id"
+    servicos ||..o{ servicos_os : "referencia historica sem FK"
+    pecas ||..o{ pecas_os : "referencia historica sem FK"
+    ordens_servico o|--o{ servicos_os : "FK fisica V001"
+    ordens_servico o|--o{ pecas_os : "FK fisica V001"
+    ordens_servico ||--o{ historico_status_os : "FK fisica V004"

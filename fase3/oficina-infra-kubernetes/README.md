@@ -29,7 +29,7 @@ terraform -chdir=cloud/addons validate
 
 ## Laboratorio isolado
 
-A etapa 8 foi executada no cluster novo `oficina-local-fase3`: dois nodes Ready, Traefik com CRDs e metrics-server disponivel. PostgreSQL, migracoes, Auth e API foram integrados pelos respectivos projetos, sem adotar o cluster legado. O HPA da API recebe CPU/memoria pela Metrics API. O deploy integrado e documentado em `oficina-api/k8s/fase3/README.md`; outputs e kubeconfig sao passados explicitamente, sem dependencia de caminhos entre repositorios. Nenhum recurso de nuvem foi provisionado.
+A etapa 8 foi executada no cluster novo `oficina-local-fase3`: dois nodes Ready, Traefik com CRDs e metrics-server disponivel. PostgreSQL, migracoes, Auth e API foram integrados pelos respectivos projetos, sem adotar o cluster legado. A Metrics API disponibiliza CPU e memoria; o HPA da API usa CPU como alvo (70%), entre duas e cinco replicas. O deploy integrado e documentado em `oficina-api/k8s/fase3/README.md`; outputs e kubeconfig sao passados explicitamente, sem dependencia de caminhos entre repositorios. Nenhum recurso de nuvem foi provisionado.
 
 Defaults novos: cluster `oficina-local-fase3`, HTTP loopback 8091 e HTTPS 8444. As portas devem estar livres. Nao reutilizar o nome, kubeconfig ou volumes de `oficina-local`. Os helpers preservam a verificacao original de ownership (root absoluto, Engine ID, IDs dos containers e mutex); um cluster existente nao e adotado. Criar um novo cluster e uma operacao separada da validacao estatica.
 
@@ -46,7 +46,7 @@ terraform -chdir=local/addons plan "-var=kubeconfig_path=$clusterConfig" "-var=c
 kubectl --kubeconfig $clusterConfig --context $clusterContext get nodes
 ```
 
-O namespace de negocio e criado pelo fluxo da aplicacao; os addons criam somente seus namespaces tecnicos. Os labels esperados pelo Traefik continuam `app.kubernetes.io/part-of=oficina-local`. A origem dos nomes legados e compatibilidade do laboratorio, nao dependencia do repositorio antigo. Vault nao foi copiado nem e requisito destes testes. Excluir um cluster elimina seus volumes locais; nao executar destroy para reorganizar diretorios.
+O namespace de negocio e criado pelo fluxo da aplicacao; os addons criam somente seus namespaces tecnicos. O seletor dos providers Traefik e `app.kubernetes.io/part-of=oficina-fase3`, correspondente aos Ingress/Middlewares do novo overlay. Vault nao e requisito deste laboratorio. Excluir o cluster elimina seus volumes; nao executar destroy para reorganizar diretorios.
 
 ## Nuvem e contratos de outputs
 

@@ -1,8 +1,8 @@
 # RFC 001 - Integração da Fase 3 e divisão dos projetos
 
-Estado: proposta selecionada para implementação incremental. Não representa infraestrutura já provisionada.
+Estado: arquitetura selecionada e implementada incrementalmente no laboratorio local. As partes AWS sao arquitetura alvo ainda nao provisionada. Consultar a matriz de entrega para o estado atual.
 
-## Problema
+## Problema no inicio do planejamento
 
 O repositório atual reúne aplicação, kind, rede/EKS/RDS e scripts com caminhos relativos. O login é administrativo. A Fase 3 exige quatro repos, autenticação serverless por CPF, deploy automático em nuvem e observabilidade.
 

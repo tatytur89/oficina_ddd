@@ -56,4 +56,4 @@ O script recusa qualquer arquivo de saida ja existente antes de acessar o banco 
 
 O arquivo privado e reservado e gravado antes do DDL para nao sobrescrever configuracao nem criar usuario sem destino para sua credencial. Se a confirmacao do banco falhar ou a conexao cair, o arquivo e mantido e o comando termina com erro: confira a existencia da role antes de qualquer nova tentativa. As operacoes SQL ficam em uma transacao e os timeouts nao geram logs com a senha pelo script.
 
-Este procedimento nao comprova conectividade Lambda/RDS, IAM ou entrega automatica em nuvem. A Function real e sua conexao autenticada serao verificadas separadamente na integracao local.
+A integracao local do leitor, Auth e API foi validada em Compose e no cluster isolado. Esse procedimento nao comprova conectividade Lambda/RDS, IAM ou entrega automatica em nuvem, que continuam pendentes.

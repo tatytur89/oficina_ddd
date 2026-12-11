@@ -1,5 +1,7 @@
 # Fase 3 — projetos e execucao local
 
+Consulte a [matriz de requisitos, evidencias e pendencias](REQUISITOS-E-ENTREGA.md) e os [diagramas atuais e de arquitetura alvo](oficina-api/docs/diagramas/README.md).
+
 Os fontes atuais estao organizados em quatro projetos independentes, publicados juntos na branch `isac` do repositorio original. Os arquivos da raiz do repositorio conservam a Fase 2. Esta organizacao em diretorios ainda nao substitui a entrega dos quatro repositorios remotos exigida na Fase 3.
 
 | Projeto | Responsabilidade | Instrucoes |

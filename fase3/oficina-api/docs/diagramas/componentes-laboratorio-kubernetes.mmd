@@ -1,0 +1,41 @@
+flowchart LR
+    USER[Cliente ou administrador]
+    subgraph LAB[Laboratorio implementado - kind oficina-local-fase3]
+        subgraph ING[Namespace oficina-ingress]
+            T[Traefik - entrada local]
+        end
+        subgraph NS[Namespace oficina-fase3]
+            AUTH["Auth HTTP local<br/>oficina-auth<br/>porta 8080"]
+            API["API<br/>oficina-api<br/>porta 8080"]
+            HPA[HPA API 2 a 5 - CPU 70%]
+            JOB[Job de migracao - pacote da API]
+            KEY[Secret chaves RSA - Auth]
+            SEC[Secrets privados do deploy]
+        end
+        subgraph DBNS[Namespace oficina-db-test-fase3]
+            DB[(PostgreSQL 16 - volume local)]
+        end
+        MS[metrics-server - kube-system]
+    end
+    USER -->|Host oficina-fase3.local, porta 8091 loopback| T
+    T -->|CPF com limite 10 req/s| AUTH
+    T -->|JWKS publico| AUTH
+    T -->|api/v1| API
+    API -->|JWKS interno, URI fixa| AUTH
+    HPA --> API
+    MS --> HPA
+    JOB --> DB
+    API -->|JDBC leitura e escrita| DB
+    AUTH -->|Leitor restrito a view auth_clientes_v1| DB
+    KEY --> AUTH
+    SEC --> API
+    CFG[Outputs e arquivos privados explicitos] --> JOB
+    CFG --> SEC
+    REL[Release API validada] --> JOB
+    REL --> API
+    RELAUTH[Release Auth validada] --> AUTH
+    API --- NOTE[Management 9090 interno, SMTP desativado]
+    OBS["Observabilidade Compose validada separadamente<br/>nao coleta este cluster automaticamente"]
+    LAB --- OBS
+    LIMIT[Laboratorio nao comprova deploy AWS]
+    LAB --- LIMIT

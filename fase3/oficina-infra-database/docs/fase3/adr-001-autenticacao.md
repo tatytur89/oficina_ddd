@@ -1,6 +1,6 @@
 # ADR 001 - Autenticação de cliente por CPF e autorização por recurso
 
-Estado: decidido como contrato da Fase 3; implementação pendente.
+Estado: decisao adotada na implementacao local de CPF/JWT, status e autorizacao. A implantacao serverless e a integracao em nuvem continuam pendentes; consultar a matriz de entrega.
 
 ## Contexto
 

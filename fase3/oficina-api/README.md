@@ -1,5 +1,7 @@
 # Oficina API
 
+[Diagramas atualizados: dados, autenticacao e abertura, Kubernetes local e alvo AWS](docs/diagramas/README.md).
+
 [CI/CD para Kubernetes local](docs/cd-local.md).
 
 [Observabilidade local: metricas, logs, traces e verificacao](docs/observabilidade-local.md).

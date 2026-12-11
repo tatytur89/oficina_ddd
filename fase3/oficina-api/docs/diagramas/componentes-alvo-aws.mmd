@@ -1,0 +1,27 @@
+flowchart LR
+    USER[Cliente ou administrador]
+    GW[ALVO - API Gateway HTTP API]
+    LINK[ALVO - VPC Link]
+    subgraph VPC[ALVO - VPC e sub-redes da plataforma]
+        ALB[ALVO - ALB interno]
+        EKS[ALVO - API em EKS com HPA e probes]
+        L[ALVO - Lambda oficina-auth conectada a VPC]
+        RDS[(ALVO - PostgreSQL gerenciado RDS)]
+        OBS[ALVO - coletores de logs metricas e traces]
+    end
+    USER --> GW
+    GW -->|Token CPF e JWKS| L
+    GW --> LINK
+    LINK --> ALB
+    ALB --> EKS
+    EKS -->|JDBC| RDS
+    L -->|Leitor somente da view| RDS
+    EKS -->|Buscar JWKS no endpoint configurado| GW
+    OBS --- EKS
+    K8S[Terraform plataforma - VPC EKS e entrada] -. outputs de rede .-> DBTF[Terraform banco - consome rede]
+    K8S -. provisionar .-> VPC
+    DBTF -. provisionar .-> RDS
+    AUTHTF[Projeto Auth - Function chaves e deploy] -. implementar deploy .-> L
+    APICD[Projeto API - migracoes imagem e rollout] -. migrar antes do rollout .-> EKS
+    GW --- WARNING[Arquitetura alvo, deploy AWS nao concluido]
+    VPC --- ENV[Homologacao e producao separadas]

@@ -4,6 +4,8 @@ Projeto Spring Boot desenvolvido para o Tech Challenge da FIAP.
 
 ## Fase 3
 
+[Requisitos, evidencias e pendencias da entrega](fase3/REQUISITOS-E-ENTREGA.md).
+
 O codigo atualizado da Fase 3 esta em **[fase3/](fase3/README.md)**, dividido em quatro projetos: API, autenticacao, infraestrutura Kubernetes e banco. Esta branch publica os quatro diretorios no repositorio original; eles ainda nao foram publicados como quatro repositorios remotos independentes.
 
 Foram implementados e validados localmente autenticacao por CPF/JWT, autorizacao por cliente, migracoes e historico de status, observabilidade, Kubernetes isolado, gateway, HPA e entrega local de pacotes verificados. O workflow da Fase 3 executa CI dos quatro componentes nesta branch. O CD exige um runner privado e configuracao explicita; nao esta habilitado automaticamente por esta publicacao.

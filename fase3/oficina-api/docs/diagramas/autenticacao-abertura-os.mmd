@@ -1,0 +1,50 @@
+sequenceDiagram
+    autonumber
+    actor Cliente
+    participant G as Traefik local K8s
+    participant A as Auth HTTP local
+    participant DB as PostgreSQL
+    participant API as API filtros e controle web
+    participant U as Criar OS caso de uso
+    participant P as Persistencia JPA e historico JDBC
+    Cliente->>G: POST /api/v1/auth/clientes/token com CPF
+    G->>A: Rate limit agregado 10 req/s burst 20
+    A->>A: Normalizar formato e validar digitos CPF
+    alt CPF invalido
+        A-->>Cliente: 400 generico
+    else CPF valido
+        A->>DB: SELECT cliente_id,status FROM auth_clientes_v1 WHERE cpf=?
+        DB-->>A: Zero ou um cadastro, inativos incluidos
+        alt Cadastro ausente ou INATIVO
+        A-->>Cliente: 401 identico
+    else Dependencia indisponivel
+        A-->>Cliente: 503 generico
+    else Cadastro ATIVO
+        A->>A: Assinar RS256 com chave privada atual
+        A-->>Cliente: JWT cliente TTL 900s e token_type Bearer
+        end
+    end
+    Note over Cliente: Abertura requer<br/>autenticacao bem-sucedida
+    Cliente->>G: POST /api/v1/ordens-servico com Bearer e dados
+    G->>API: Encaminhar HTTP
+    API->>API: Validar alg, issuer, aud string, role, sub, cliente_id, jti e tempos
+    opt Cache JWKS vencido ou kid desconhecido e refresh permitido
+        API->>A: GET /.well-known/jwks.json em URI fixa
+        A-->>API: Somente chaves publicas RSA
+    end
+    API->>API: Verificar assinatura RS256 com cache limitado
+    API->>DB: Buscar cliente por ID e conferir ATIVO novamente
+    API->>API: Conferir clienteId do corpo e propriedade do veiculo
+    Note over API: Token invalido 401<br/>Dependencia 503<br/>Propriedade 403 ou 404
+    API->>U: criarOS(command) em transacao
+    U->>DB: Consultar cliente e veiculo, validar vinculo
+    U->>DB: Consultar catalogos dos itens opcionais
+    U->>U: Abrir RECEBIDA, gerar chave de acompanhamento, snapshots e totais
+    Note over U: Abertura nao baixa estoque<br/>Sem previsao de entrega inicial
+    U->>P: salvar OS e itens
+    P->>DB: INSERT OS, snapshots e intervalo RECEBIDA conhecido
+    DB-->>U: Commit atomico de OS e historico
+    Note over P: Metrica apos commit<br/>Rollback nao conta
+    U-->>Cliente: 201 OS criada
+    Note over U: SMTP opcional<br/>Desabilitado no laboratorio
+    Note over Cliente,API: Login ADMIN e acompanhamento por chave sao fluxos separados

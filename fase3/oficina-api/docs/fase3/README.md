@@ -1,7 +1,8 @@
 # Arquitetura e contratos da Fase 3
 
-Estado: etapa 1 definida para implementação. Base analisada: `main c0921ea`.
-Este diretório especifica a evolução; não comprova implementação ou deploy dos componentes novos. O comportamento executável atual continua documentado no README principal.
+Este diretorio preserva os contratos e as decisoes de arquitetura iniciados na etapa 1, a partir de `main c0921ea`. As secoes de nuvem descrevem a arquitetura alvo; nao sao comprovacao de recursos provisionados.
+
+A implementacao local evoluiu desde esse planejamento. O estado atual, as evidencias e as pendencias estao na [matriz de entrega](../../../REQUISITOS-E-ENTREGA.md) e no [README executavel deste componente](../../README.md). Os quatro projetos estao publicados como diretorios de um unico repositorio, conforme a organizacao desta branch.
 
 ## Documentos
 
@@ -22,7 +23,7 @@ Cancelamento e exclusão manual de OS ficam fora desta etapa. A fila continua om
 
 ## Quatro projetos e propriedade dos recursos
 
-Os nomes abaixo são nomes propostos, não repositórios já criados.
+Os nomes abaixo identificam os quatro projetos existentes. Sua publicacao como quatro repositorios remotos independentes permanece pendente.
 
 | Projeto | Responsabilidade exclusiva | Interface para os demais |
 |---|---|---|
@@ -97,7 +98,7 @@ Diagnóstico corresponde ao intervalo em `EM_DIAGNOSTICO`, execução a `EM_EXEC
 
 Volume diário usa criações confirmadas e datas de abertura persistidas, com fronteira diária em `America/Sao_Paulo`; duração por status usa o histórico persistido. Contadores de processo não são a única fonte para histórico diário, pois reinícios e réplicas alteram sua leitura. Latência, erros técnicos e recursos usam telemetria. Recusa de orçamento e CPF inválido não representam, por si, falha técnica de processamento de OS.
 
-## Gate de conclusão da etapa 1
+## Criterios originais do planejamento (etapa 1)
 
 - Contrato HTTP/JWT, status do cliente e matriz de autorização definidos.
 - Donos de rede, banco, schema, gateway e migrações definidos sem duplicação.
@@ -105,4 +106,4 @@ Volume diário usa criações confirmadas e datas de abertura persistidas, com f
 - RFC e ADR distinguem o alvo do comportamento atual.
 - Etapas futuras possuem critérios de aceite, sem depender de conta de nuvem nesta etapa.
 
-Próxima etapa: separar os projetos localmente e ajustar scripts para consumir artefatos/outputs explícitos. Não publicar endpoints de cliente antes da implementação de validação JWT, status e propriedade dos recursos.
+A separacao local, os artefatos explicitos e a autenticacao/autorizacao foram implementados. Consultar a matriz de entrega para os proximos passos, especialmente ativacao do runner, publicacao dos repositorios e nuvem.
