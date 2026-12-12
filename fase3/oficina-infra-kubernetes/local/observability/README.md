@@ -139,3 +139,9 @@ python fase3/oficina-api/scripts/check_observability.py --gateway http://127.0.0
 ```
 
 O comando foi repetido com sucesso nesta revisao. A conferencia visual manual dos graficos e opcional e nao foi apresentada como teste de UI executado.
+
+## Modulo Kubernetes local validado
+
+O [modulo dedicado](kubernetes/README.md) instala Prometheus/Grafana no namespace `oficina-observability-fase3` e descobre somente os Pods API Ready/Running no namespace `oficina-fase3`, porta management. A verificacao real confirmou dois Pods API Ready e exatamente dois targets UP, SQL disponivel em ambas as replicas, 15 paineis/15 consultas Prometheus, janela 30 e cinco regras saudaveis. Prometheus e Grafana ficaram Ready; reaplicacao preservou o Secret administrativo. Evidencia regeneravel: `target/kubernetes-metrics-final-check.log` na raiz do laboratorio, fora dos fontes versionados.
+
+Compose conserva seus 18 paineis incluindo logs/traces. Kubernetes usa 15 paineis apenas Prometheus e nao cria Loki, Tempo ou Collector de logs/traces. CPU/memoria seguem sendo do processo/JVM, nao de nodes/pods. Logs/traces Kubernetes, metricas de infraestrutura, validacao de carga do HPA e nuvem permanecem pendentes. Regras saudaveis nao significam necessariamente alertas inativos ou notificacao externa entregue.

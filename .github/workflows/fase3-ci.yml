@@ -149,6 +149,8 @@ jobs:
           python -m pip install -r local/gateway/requirements-check.txt -r local/observability/requirements-check.txt
           python local/gateway/check_gateway.py
           python local/observability/check_observability_config.py
+          python -m unittest discover -s local/observability/kubernetes -p 'test_*.py'
+          python local/observability/kubernetes/metrics.py --render > "$RUNNER_TEMP/kubernetes-metrics.json"
       - name: Publish only test reports and sanitized PostgreSQL summary
         if: ${{ always() && matrix.java }}
         uses: actions/upload-artifact@v7.0.2

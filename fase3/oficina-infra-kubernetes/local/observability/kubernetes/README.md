@@ -1,0 +1,51 @@
+# Metricas no Kubernetes local
+
+Este laboratorio instala Prometheus e Grafana no namespace `oficina-observability-fase3` do cluster kind ja existente `oficina-local-fase3`. A descoberta coleta cada Pod Ready/Running da API no namespace `oficina-fase3`, somente na porta `management`. Nao usa a API Compose como fonte.
+
+O painel `oficina-kubernetes-local` deriva do dashboard versionado: conserva os 15 paineis Prometheus e omite os tres paineis de logs/traces, que dependem de outra entrega. Grafana tem apenas o datasource Prometheus. CPU e memoria continuam sendo do processo/JVM; nao ha coleta kubelet/cAdvisor, Auth ou banco neste modulo.
+
+## Aplicar
+
+Requisitos: Python com `../requirements-check.txt`, Docker e kubectl; cluster e API prontos. A partir deste diretorio:
+
+```powershell
+python metrics.py --render
+python metrics.py --apply --kubeconfig C:/caminho/cluster/.generated/kubeconfig --context kind-oficina-local-fase3
+python check_metrics.py --kubeconfig C:/caminho/cluster/.generated/kubeconfig --context kind-oficina-local-fase3
+```
+
+Informar o kubeconfig real do laboratorio. O arquivo `owner.json` deve estar ao lado dele: identidade do Docker Engine, IDs completos dos dois nodes, raiz proprietaria e porta loopback do control-plane precisam corresponder. Configuracoes com plugins externos de credenciais sao recusadas. Recursos preexistentes sem os labels de ownership deste modulo nao sao adotados.
+
+As imagens herdam versao e digest do Compose versionado. Se o acesso ao registry pelo kind estiver lento, adicionar `--load-cached-images` ao apply importa as imagens ja presentes no Docker para os dois nodes, somente `linux/amd64`. Esse modo nao baixa imagens e nao altera seus digests. O importador preserva e verifica o index OCI original, nomeia a referencia para o runtime e carrega somente a plataforma linux/amd64; evita exigir plataformas ausentes do cache do Docker Desktop.
+
+Uma senha administrativa aleatoria e criada diretamente no Secret `oficina-grafana-admin`, sem arquivo local, stdout ou Git. Reaplicacoes preservam o Secret; tipo/chave e ownership sao conferidos antes das alteracoes. O acesso anonimo e somente Viewer. O token do Prometheus possui Role somente `get/list/watch pods` no namespace da API; Grafana nao monta token. Nao ha ClusterRole, Docker socket, hostPath, NodePort ou ingress.
+
+ConfigMaps sao construidos dos fontes existentes, sem copias independentes do dashboard ou alertas. Checksums no template provocam recriacao quando a configuracao muda. Armazenamento usa `emptyDir`: recriar o Pod perde historico Prometheus e estado Grafana. O dashboard e reprovisionado. Esta escolha e de laboratorio e nao representa persistencia/alta disponibilidade de producao.
+
+## Acessar
+
+Abrir dois terminais, mantendo os processos de encaminhamento ativos:
+
+```powershell
+kubectl --kubeconfig C:/caminho/cluster/.generated/kubeconfig --context kind-oficina-local-fase3 -n oficina-observability-fase3 port-forward --address=127.0.0.1 service/prometheus 19091:9090
+kubectl --kubeconfig C:/caminho/cluster/.generated/kubeconfig --context kind-oficina-local-fase3 -n oficina-observability-fase3 port-forward --address=127.0.0.1 service/grafana 18093:3000
+```
+
+Prometheus: `http://127.0.0.1:19091`. Grafana: `http://127.0.0.1:18093/d/oficina-kubernetes-local`. As portas diferem das do Compose. Encerrar os processos fecha os acessos; os Services permanecem internos.
+
+O checker abre portas loopback livres temporarias, compara os targets com os Pods Ready atuais (minimo dois), rejeita targets duplicados, verifica SQL disponivel em cada replica, gauges finitos e janela igual, paineis iguais ao fonte, consultas Prometheus e cinco regras saudaveis. Encerra seus proprios encaminhamentos inclusive em falha. Alertas inativos podem retornar series vazias. Avaliacao saudavel das regras nao comprova disparo/recuperacao nem notificacao externa.
+
+Durante rollout, a descoberta Pod pode manter brevemente um Pod em encerramento enquanto ainda estiver Ready/Running; nao existe label nativo de deletion timestamp nesse discovery. O checker exclui Pods com deletionTimestamp e so passa quando os targets convergem para o conjunto Ready estavel. Nao usar essa verificacao como garantia de ausencia de amostras transitorias durante rollout.
+
+## Validacao sem cluster
+
+```powershell
+python -m unittest discover -s . -p 'test_*.py'
+python metrics.py --render
+```
+
+Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces Kubernetes, metricas de nodes/pods e persistencia remota continuam pendentes.
+
+## Evidencia local registrada
+
+Apply e reaplicacao passaram, preservando o Secret. O checker executado no cluster confirmou dois Pods API Ready, dois targets UP, 15 paineis e 15 consultas aprovadas, janela de 30 dias e cinco regras saudaveis. Prometheus e Grafana ficaram Ready. Os 16 testes offline tambem passaram. Relatorios regeneraveis ficam em `target/` e nao acompanham os fontes; a verificacao nao afirma teste visual de UI, disparo de todos os alertas ou deploy AWS.
