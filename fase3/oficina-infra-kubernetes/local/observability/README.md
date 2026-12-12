@@ -59,7 +59,7 @@ O dashboard possui 18 paineis. `SQL das metricas` verifica se as consultas dos a
 
 Os intervalos concluidos de Diagnostico, Execucao e Finalizacao sao a base do tempo medio. Reentradas em diagnostico criam novos intervalos e replay idempotente nao duplica historico. OS legadas sem tempos reais nao recebem valores ficticios. O painel usa os dados disponiveis e nao comprova cobertura retrospectiva de periodos sem historico.
 
-**CPU/memoria desta etapa sao do processo/JVM em Compose.** Esta stack nao possui RBAC ou um coletor kubelet/cAdvisor para medir todos os Pods e nos Kubernetes. A instrumentacao/validacao desses recursos em Kubernetes e nuvem permanece uma entrega propria; metrics-server/HPA nao sao apresentados como um historico completo desses indicadores.
+**CPU/memoria desta stack Compose sao do processo/JVM.** A [extensao Kubernetes de recursos](kubernetes/RESOURCES.md) acrescenta coleta historica de CPU/memoria dos nodes, pods e containers via kubelet, com TLS e RBAC restrito. A reproducao dessa coleta em nuvem permanece pendente.
 
 ## Logs e traces correlacionados
 
@@ -144,16 +144,20 @@ O comando foi repetido com sucesso nesta revisao. A conferencia visual manual do
 
 O [modulo dedicado](kubernetes/README.md) instala Prometheus/Grafana no namespace `oficina-observability-fase3` e descobre somente os Pods API Ready/Running no namespace `oficina-fase3`, porta management. A verificacao real confirmou dois Pods API Ready e exatamente dois targets UP, SQL disponivel em ambas as replicas, 15 paineis/15 consultas Prometheus, janela 30 e cinco regras saudaveis. Prometheus e Grafana ficaram Ready; reaplicacao preservou o Secret administrativo. Evidencia regeneravel: `target/kubernetes-metrics-final-check.log` na raiz do laboratorio, fora dos fontes versionados.
 
-Compose conserva seus 18 paineis incluindo logs/traces. A baseline Kubernetes usa 15 paineis apenas Prometheus; a [extensao completa](kubernetes/TELEMETRY.md) agora acrescenta Loki, Tempo, Collector central e sidecars de log, totalizando 18 paineis. CPU/memoria seguem sendo do processo/JVM, nao de nodes/pods. Metricas de nodes/pods, instrumentacao de Auth/banco/gateway, validacao de carga nos ambientes de nuvem permanecem pendentes. Regras saudaveis nao significam necessariamente alertas inativos ou notificacao externa entregue.
+Compose conserva seus 18 paineis incluindo logs/traces. A baseline Kubernetes usa 15 paineis apenas Prometheus; a [extensao completa](kubernetes/TELEMETRY.md) agora acrescenta Loki, Tempo, Collector central e sidecars de log, totalizando 18 paineis. CPU/memoria seguem sendo do processo/JVM, nao de nodes/pods. Instrumentacao funcional de Auth/banco/gateway e validacao de carga nos ambientes de nuvem permanecem pendentes. A extensao de recursos Kubernetes acrescenta as metricas de nodes/pods descritas abaixo. Regras saudaveis nao significam necessariamente alertas inativos ou notificacao externa entregue.
 
 ### Extensao completa Kubernetes validada
 
 A extensao em [TELEMETRY.md](kubernetes/TELEMETRY.md) passou no apply e reapply, preservando o Secret. Os cinco Deployments de observabilidade ficaram Ready; os dois Pods API ficaram Ready com dois containers cada. O checker confirmou dois targets UP, 18 paineis, 15 consultas Prometheus, janela 30 e cinco regras saudaveis, alem do log JSON e trace da mesma requisicao API no Loki/Tempo Kubernetes. A verificacao independente foi repetida com sucesso usando somente port-forwards dos Services Kubernetes e uma GET de informacao.
 
-Evidencia local regeneravel: `target/kubernetes-telemetry-check.log`. 44 testes sem cluster foram aprovados; a etapa anterior de baseline metrics-only teve 16 testes e 15 paineis, preservada como opcao separada. CI confirmado de `eaca339`: [execucao 48979778666](https://github.com/tatytur89/oficina_ddd/actions/runs/48979778666). Nao houve teste visual de UI, coleta de todos os componentes ou comprovacao de alta disponibilidade; os backends usam emptyDir local.
+Evidencia local regeneravel: `target/kubernetes-telemetry-check.log`. 44 testes sem cluster foram aprovados; a etapa anterior de baseline metrics-only teve 16 testes e 15 paineis, preservada como opcao separada. CI confirmado de `d751a0f`: [execucao 48981708153](https://github.com/tatytur89/oficina_ddd/actions/runs/48981708153). Nao houve teste visual de UI, coleta de todos os componentes ou comprovacao de alta disponibilidade; os backends usam emptyDir local.
 
 ## Carga HPA local validada
 
 [Procedimento de carga](kubernetes/HPA.md): limite configurado 400 RPS, 24 workers, 180 segundos; vazao efetiva 308,63 RPS, 55.553 respostas HTTP 200 e zero erros. Pico CPU 82%, escala autonoma 2 -> 3 -> 2 Pods Ready, sem mudar spec HPA, imagem ou template. Retorno estavel em 252,5 segundos totais (aproximadamente 72,5 segundos de cooldown). Relatorio `fase3/oficina-infra-kubernetes/target/hpa-load-summary.json` na raiz do laboratorio; a verificacao completa posterior em `target/kubernetes-post-hpa-telemetry.log` tambem passou.
 
-Suite atual: 44 testes de observabilidade/carga aprovados; os 16 testes da baseline metrics-only sao evidencia historica. Capacidade e escala cloud, metricas de nodes/pods, instrumentacao de Auth/banco/gateway e cenarios de alertas restantes continuam sendo entregas separadas. O teste local nao exercitou o maximo de cinco replicas nem demonstra capacidade de producao.
+Suite atual: 57 testes de observabilidade/carga aprovados; os 16 testes da baseline metrics-only sao evidencia historica. Capacidade e escala cloud, instrumentacao funcional de Auth/banco/gateway e cenarios de alertas restantes continuam sendo entregas separadas. O teste local nao exercitou o maximo de cinco replicas nem demonstra capacidade de producao.
+
+## Recursos de nodes e pods no Kubernetes
+
+A extensao [RESOURCES.md](kubernetes/RESOURCES.md) acrescenta um dashboard de oito paineis, separado dos 18 da aplicacao. Aplicacao e reaplicacao passaram: dois kubelets UP com TLS verificado, oito consultas com dados reais, CPU/memoria conferidas em 10 Pods Ready e 12 containers da Fase 3. O RBAC efetivo negou proxy, Secrets, exec e metricas de nodes fora da lista. Os 57 testes offline passaram; logs/traces da API continuaram correlacionados apos a extensao. CPU em cores e memoria working set em bytes; nao representa percentual de capacidade fisica nem cAdvisor completo. Instrumentacao funcional dos demais componentes e nuvem continuam pendentes.

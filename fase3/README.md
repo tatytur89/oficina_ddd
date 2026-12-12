@@ -15,7 +15,7 @@ Os fontes atuais estao organizados em quatro projetos independentes, publicados 
 
 - API: suite completa atual com 542 testes, 539 aprovados e tres opt-in ignorados, com gate de cobertura aprovado. Regressao PostgreSQL atual: 43 testes aprovados em seis classes, incluindo media por OS/status.
 - Autenticacao: Maven verify aprovado; gates Python de release, integridade e formato OCI aprovados.
-- Observabilidade: Compose e Kubernetes com 18 paineis, 15 consultas Prometheus e cinco regras de alerta saudaveis. No Kubernetes, cinco Deployments de observabilidade Ready e dois Pods API Ready com coletor de logs; log JSON e trace da mesma requisicao confirmados no Loki/Tempo. Reaplicacao preservou o Secret Grafana. A suite de observabilidade tem 44 testes aprovados. Ver [telemetria Kubernetes](oficina-infra-kubernetes/local/observability/kubernetes/TELEMETRY.md). Metricas de nodes/pods, instrumentacao de Auth/banco/gateway, carga nos ambientes de nuvem permanecem pendentes.
+- Observabilidade: 18 paineis da aplicacao e oito paineis adicionais de recursos Kubernetes. Coleta TLS autenticada nos dois nodes, com CPU/memoria de 10 Pods Ready da Fase 3 e 12 containers verificados. Logs e traces da mesma requisicao API confirmados no Loki/Tempo; suite de 57 testes aprovada. Ver [recursos Kubernetes](oficina-infra-kubernetes/local/observability/kubernetes/RESOURCES.md). Instrumentacao funcional de Auth/banco/gateway e validacoes em nuvem permanecem pendentes.
 - Kubernetes: cluster separado com dois nodes, PostgreSQL, Job de migracao, Auth, API, gateway e HPA 2..5. Foram aprovadas 33 verificacoes HTTP, alem do verificador de ownership, imagens, migracoes, autorizacao e metricas.
 - Entrega local: pacotes reais API/Auth identificados como snapshots de fontes, com checksums e imagem verificados antes do rollout. Os quatro workflows separados passaram no lint; planos finais da infraestrutura local apresentaram cinco recursos sem mudancas.
 
@@ -45,8 +45,8 @@ Proteger a branch e revisar codigo/workflows antes de permitir sua execucao em r
 
 Publicar os quatro repositorios remotos separados, configurar protecoes de branches e acesso de avaliacao, ativar e executar os pipelines remotos, provisionar/validar os ambientes de nuvem e completar os materiais finais exigidos no edital. A publicacao nesta branch disponibiliza o codigo atual sem afirmar que essas etapas externas ja foram realizadas.
 
-CI confirmado para `eaca339`: [execucao 48979778666](https://github.com/tatytur89/oficina_ddd/actions/runs/48979778666) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
+CI confirmado para `d751a0f`: [execucao 48981708153](https://github.com/tatytur89/oficina_ddd/actions/runs/48981708153) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
 
 Carga HPA local validada ([procedimento](oficina-infra-kubernetes/local/observability/kubernetes/HPA.md)): limite configurado 400 RPS, 24 workers, 180 segundos; vazao efetiva 308,63 RPS, 55.553 GETs HTTP 200 e zero erros. CPU atingiu 82% e o HPA escalou autonomamente 2 -> 3 -> 2 Pods Ready, sem alterar spec, imagem ou template. Retorno estavel registrado em 252,5 segundos totais, aproximadamente 72,5 segundos apos a carga. A verificacao completa de telemetria posterior tambem passou. Isso nao comprova capacidade ou escala dos futuros ambientes cloud.
 
-A evidencia de CI acima refere-se ao ultimo commit publicado. O codigo e a execucao de carga HPA desta revisao foram validados localmente; o commit correspondente ainda precisa passar pelo CI apos publicacao.
+O resultado do CI de cada publicacao deve ser consultado pelo SHA correspondente; o registro acima identifica uma execucao concluida.

@@ -1,10 +1,10 @@
 # Observabilidade no Kubernetes local
 
-O caminho recomendado atual e a [telemetria completa](TELEMETRY.md): `telemetry.py --apply` e `check_telemetry.py`, com kubeconfig/context explicitos conforme esse guia. A extensao acrescenta logs/traces da API e dashboard completo de 18 paineis. Abaixo permanece a baseline metrics-only (15 paineis) para uso deliberadamente restrito. Aplicar a baseline depois da extensao substitui a configuracao Grafana pela versao somente metricas.
+A configuracao atual usa a [telemetria completa](TELEMETRY.md) seguida da [coleta de recursos de nodes/pods](RESOURCES.md). O passo inicial continua sendo `telemetry.py --apply` e `check_telemetry.py`, com kubeconfig/context explicitos conforme esse guia. A extensao acrescenta logs/traces da API e dashboard completo de 18 paineis. Abaixo permanece a baseline metrics-only (15 paineis) para uso deliberadamente restrito. Aplicar a baseline depois da extensao substitui a configuracao Grafana pela versao somente metricas.
 
 Este laboratorio instala Prometheus e Grafana no namespace `oficina-observability-fase3` do cluster kind ja existente `oficina-local-fase3`. A descoberta coleta cada Pod Ready/Running da API no namespace `oficina-fase3`, somente na porta `management`. Nao usa a API Compose como fonte.
 
-O painel `oficina-kubernetes-local` deriva do dashboard versionado: conserva os 15 paineis Prometheus e omite os tres paineis de logs/traces, que dependem de outra entrega. Grafana tem apenas o datasource Prometheus. CPU e memoria continuam sendo do processo/JVM; nao ha coleta kubelet/cAdvisor, Auth ou banco neste modulo.
+O painel `oficina-kubernetes-local` deriva do dashboard versionado: conserva os 15 paineis Prometheus e omite os tres paineis de logs/traces, que dependem de outra entrega. Grafana tem apenas o datasource Prometheus. CPU e memoria continuam sendo do processo/JVM; esta baseline nao inclui o kubelet; a extensao RESOURCES.md acrescenta CPU/memoria dos nodes e Pods. Instrumentacao funcional dos demais componentes e uma entrega separada.
 
 ## Aplicar somente a baseline de metricas
 
@@ -46,7 +46,7 @@ python -m unittest discover -s . -p 'test_*.py'
 python metrics.py --render
 ```
 
-Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces da API estao disponiveis e validados pela extensao completa; nao fazem parte desta baseline. Metricas de nodes/pods, instrumentacao de Auth/banco/gateway, persistencia remota e validacao de carga na nuvem continuam pendentes.
+Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces da API estao disponiveis e validados pela extensao completa; nao fazem parte desta baseline. Instrumentacao funcional de Auth/banco/gateway, persistencia remota e validacao de carga na nuvem continuam pendentes. A coleta local de recursos esta disponivel na extensao RESOURCES.md.
 
 ## Evidencia local registrada
 
@@ -60,4 +60,8 @@ Apply e reapply aprovados com Secret preservado, cinco Deployments de observabil
 
 [Procedimento de carga](HPA.md): limite configurado 400 RPS, 24 workers, 180 segundos; vazao efetiva 308,63 RPS, 55.553 respostas HTTP 200 e zero erros. Pico CPU 82%, escala autonoma 2 -> 3 -> 2 Pods Ready, sem mudar spec HPA, imagem ou template. Retorno estavel em 252,5 segundos totais (aproximadamente 72,5 segundos de cooldown). Relatorio `fase3/oficina-infra-kubernetes/target/hpa-load-summary.json` na raiz do laboratorio; a verificacao completa posterior em `target/kubernetes-post-hpa-telemetry.log` tambem passou.
 
-Suite atual: 44 testes de observabilidade/carga aprovados; os 16 testes da baseline metrics-only sao evidencia historica. Capacidade e escala cloud, metricas de nodes/pods, instrumentacao de Auth/banco/gateway e cenarios de alertas restantes continuam sendo entregas separadas. O teste local nao exercitou o maximo de cinco replicas nem demonstra capacidade de producao.
+Suite atual: 57 testes de observabilidade/carga aprovados; os 16 testes da baseline metrics-only sao evidencia historica. Capacidade e escala cloud, instrumentacao funcional de Auth/banco/gateway e cenarios de alertas restantes continuam sendo entregas separadas. O teste local nao exercitou o maximo de cinco replicas nem demonstra capacidade de producao.
+
+## Extensao de recursos validada
+
+Ver [RESOURCES.md](RESOURCES.md): oito paineis adicionais com CPU/memoria dos dois nodes e dos Pods/containers, autenticacao e TLS verificado, RBAC minimo e coleta real conferida. A suite atual tem 57 testes aprovados. Os 18 paineis da aplicacao e a correlacao Loki/Tempo continuam funcionando.
