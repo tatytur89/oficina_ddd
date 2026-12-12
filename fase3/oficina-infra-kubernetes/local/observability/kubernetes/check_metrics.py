@@ -20,12 +20,12 @@ def read(url):
 
 
 @contextmanager
-def forward(kube, name, remote):
+def forward(kube, name, remote, namespace=NS):
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))
         port = listener.getsockname()[1]
     flags = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
-    child = subprocess.Popen(kube + ['-n', NS, 'port-forward', '--address=127.0.0.1',
+    child = subprocess.Popen(kube + ['-n', namespace, 'port-forward', '--address=127.0.0.1',
         'service/' + name, f'{port}:{remote}'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **flags)
     try:
         yield 'http://127.0.0.1:' + str(port)
@@ -38,7 +38,7 @@ def forward(kube, name, remote):
             child.wait(timeout=5)
 
 
-def check(kube, prometheus, grafana):
+def check(kube, prometheus, grafana, full_telemetry=False):
     pods = json.loads(subprocess.check_output(kube + ['get', 'pods', '-n', 'oficina-fase3',
         '-l', 'app.kubernetes.io/name=oficina-api', '-o', 'json'], text=True, encoding='utf-8', timeout=30))['items']
     expected = {p['metadata']['name'] for p in pods if not p['metadata'].get('deletionTimestamp')
@@ -70,11 +70,16 @@ def check(kube, prometheus, grafana):
     if read(grafana + '/api/health').get('database') != 'ok':
         raise ValueError('Grafana is unavailable')
     live = read(grafana + '/api/dashboards/uid/oficina-kubernetes-local')['dashboard']
-    source = next(x for x in bundle()['items'] if x['kind'] == 'ConfigMap' and x['metadata']['name'] == 'grafana')
+    resources = bundle()
+    if full_telemetry:
+        from telemetry_bundle import bundle as full_bundle
+        resources = full_bundle()
+    source = next(x for x in resources['items'] if x['kind'] == 'ConfigMap' and x['metadata']['name'] == 'grafana')
     wanted = json.loads(source['data']['dashboard.json'])
     if live['panels'] != wanted['panels']:
         raise ValueError('Live dashboard panels differ from the versioned source')
-    expressions = [t['expr'] for p in live['panels'] for t in p.get('targets', []) if t.get('expr')]
+    expressions = [t['expr'] for p in live['panels'] if p.get('datasource', {}).get('uid') == 'prometheus'
+                   for t in p.get('targets', []) if t.get('expr')]
     for expression in expressions:
         query(expression)  # Empty results are valid for inactive alerts or absent events.
     rules = read(prometheus + '/api/v1/rules')['data']['groups']
@@ -84,7 +89,7 @@ def check(kube, prometheus, grafana):
     return {'platform': 'kubernetes', 'ready_api_pods': sorted(expected), 'targets_up': len(up),
             'panels': len(live['panels']), 'queries_passed': len(expressions),
             'window_days': float(window[0]['value'][1]), 'healthy_alert_rules': len(alerts),
-            'logs_traces': 'Not deployed by this metrics-only laboratory'}
+            'logs_traces': 'Checked separately' if full_telemetry else 'Not deployed by this metrics-only laboratory'}
 
 
 def main():
@@ -92,6 +97,7 @@ def main():
     parser.add_argument('--kubeconfig', type=Path, required=True)
     parser.add_argument('--context', choices=[CONTEXT], required=True)
     parser.add_argument('--timeout', type=int, default=90)
+    parser.add_argument('--full-telemetry', action='store_true', help='Expect the full 18-panel telemetry dashboard')
     args = parser.parse_args()
     if not 1 <= args.timeout <= 180:
         parser.error('Use a timeout between 1 and 180 seconds')
@@ -102,7 +108,7 @@ def main():
         deadline = time.monotonic() + args.timeout
         while True:
             try:
-                evidence = check(kube, prometheus, grafana)
+                evidence = check(kube, prometheus, grafana, args.full_telemetry)
                 print(json.dumps(evidence, indent=2))
                 break
             except (ValueError, KeyError, OSError) as failure:

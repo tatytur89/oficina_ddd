@@ -22,6 +22,7 @@ jobs:
           python local/observability/check_observability_config.py
           python -m unittest discover -s local/observability/kubernetes -p 'test_*.py'
           python local/observability/kubernetes/metrics.py --render > "$RUNNER_TEMP/kubernetes-metrics.json"
+          python local/observability/kubernetes/telemetry.py --render > "$RUNNER_TEMP/kubernetes-telemetry.json"
   gateway-static:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -166,6 +166,57 @@ def bundle():
     return {'apiVersion': 'v1', 'kind': 'List', 'items': items}
 
 
+def apply_bundle(manifest, kube, owned_nodes, load_cached_images=False):
+    def run(parts, body=None):
+        result = subprocess.run(kube + parts, input=body, capture_output=True, text=True, encoding='utf-8', timeout=200)
+        if result.returncode:
+            raise RuntimeError('Kubernetes step failed; command output omitted')
+        return result.stdout
+
+    # Preflight all named resources before any mutation; do not adopt foreign objects.
+    for item in manifest['items'] + [resource('Secret', SECRET)]:
+        meta = item['metadata']
+        parts = ['get', item['kind'], meta['name'], '--ignore-not-found', '-o', 'jsonpath={.metadata}']
+        if meta.get('namespace'):
+            parts += ['-n', meta['namespace']]
+        existing = run(parts).strip()
+        if existing and any(json.loads(existing).get('labels', {}).get(k) != v for k, v in OWNER.items()):
+            raise ValueError('An existing object has different ownership; refusing adoption')
+        if existing and item['kind'] == 'Secret':
+            shape = run(['get', 'secret', SECRET, '-n', NS, '-o', 'go-template={{.type}}|{{len .data.password}}']).strip()
+            kind, _, length = shape.partition('|')
+            if kind != 'Opaque' or not length.isdigit() or int(length) < 32:
+                raise ValueError('Existing Grafana Secret does not have the expected shape')
+    if load_cached_images:
+        images = [x['spec']['template']['spec']['containers'][0]['image'] for x in manifest['items'] if x['kind'] == 'Deployment']
+        # Single-platform import avoids Docker Desktop OCI indexes referencing uncached platforms.
+        for image in images:
+            with tempfile.TemporaryDirectory(prefix='oficina-metrics-image-') as temporary:
+                archive = Path(temporary) / 'image.tar'
+                result = subprocess.run(['docker', 'image', 'save', '--output', str(archive), image],
+                                        capture_output=True, timeout=180)
+                if result.returncode:
+                    raise RuntimeError('Pinned image is not cached for linux/amd64')
+                named = Path(temporary) / 'named.tar'
+                name_cached_archive(archive, named, image)
+                for node in owned_nodes:
+                    with named.open('rb') as stream:
+                        result = subprocess.run(['docker', 'exec', '-i', node, 'ctr', '--namespace=k8s.io', 'images',
+                            'import', '--platform=linux/amd64', '--base-name',
+                            'docker.io/' + image.split('@')[0].split(':')[0], '--digests', '-'],
+                            stdin=stream, capture_output=True, timeout=180)
+                    if result.returncode:
+                        raise RuntimeError('Cached image import into owned node failed')
+    run(['apply', '-f', '-'], json.dumps(manifest))
+    existing = run(['get', 'secret', SECRET, '-n', NS, '--ignore-not-found', '-o', 'name']).strip()
+    if not existing:
+        secret = resource('Secret', SECRET, type='Opaque', data={
+            'password': base64.b64encode(secrets.token_urlsafe(48).encode()).decode()})
+        run(['create', '-f', '-'], json.dumps(secret))
+    for name in ['prometheus', 'grafana']:
+        run(['rollout', 'status', 'deployment/' + name, '-n', NS, '--timeout=180s'])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--render', action='store_true', help='Print only secret-free resources; no cluster access')
@@ -189,53 +240,9 @@ def main():
     kube = ['kubectl', '--kubeconfig', str(kubeconfig), '--context', args.context]
     owned_nodes = verify_cluster(kube, kubeconfig)
 
-    def run(parts, body=None):
-        result = subprocess.run(kube + parts, input=body, capture_output=True, text=True, encoding='utf-8', timeout=200)
-        if result.returncode:
-            raise RuntimeError('Kubernetes step failed; command output omitted')
-        return result.stdout
-
-    # Preflight all named resources before any mutation; do not adopt foreign objects.
-    for item in manifest['items'] + [resource('Secret', SECRET)]:
-        meta = item['metadata']
-        parts = ['get', item['kind'], meta['name'], '--ignore-not-found', '-o', 'jsonpath={.metadata}']
-        if meta.get('namespace'):
-            parts += ['-n', meta['namespace']]
-        existing = run(parts).strip()
-        if existing and any(json.loads(existing).get('labels', {}).get(k) != v for k, v in OWNER.items()):
-            raise ValueError('An existing object has different ownership; refusing adoption')
-        if existing and item['kind'] == 'Secret':
-            shape = run(['get', 'secret', SECRET, '-n', NS, '-o', 'go-template={{.type}}|{{len .data.password}}']).strip()
-            kind, _, length = shape.partition('|')
-            if kind != 'Opaque' or not length.isdigit() or int(length) < 32:
-                raise ValueError('Existing Grafana Secret does not have the expected shape')
-    if args.load_cached_images:
-        images = [x['spec']['template']['spec']['containers'][0]['image'] for x in manifest['items'] if x['kind'] == 'Deployment']
-        # Single-platform import avoids Docker Desktop OCI indexes referencing uncached platforms.
-        for image in images:
-            with tempfile.TemporaryDirectory(prefix='oficina-metrics-image-') as temporary:
-                archive = Path(temporary) / 'image.tar'
-                result = subprocess.run(['docker', 'image', 'save', '--output', str(archive), image],
-                                        capture_output=True, timeout=180)
-                if result.returncode:
-                    raise RuntimeError('Pinned image is not cached for linux/amd64')
-                named = Path(temporary) / 'named.tar'
-                name_cached_archive(archive, named, image)
-                for node in owned_nodes:
-                    with named.open('rb') as stream:
-                        result = subprocess.run(['docker', 'exec', '-i', node, 'ctr', '--namespace=k8s.io', 'images',
-                            'import', '--platform=linux/amd64', '--digests', '-'], stdin=stream, capture_output=True, timeout=180)
-                    if result.returncode:
-                        raise RuntimeError('Cached image import into owned node failed')
-    run(['apply', '-f', '-'], json.dumps(manifest))
-    existing = run(['get', 'secret', SECRET, '-n', NS, '--ignore-not-found', '-o', 'name']).strip()
-    if not existing:
-        secret = resource('Secret', SECRET, type='Opaque', data={
-            'password': base64.b64encode(secrets.token_urlsafe(48).encode()).decode()})
-        run(['create', '-f', '-'], json.dumps(secret))
-    for name in ['prometheus', 'grafana']:
-        run(['rollout', 'status', 'deployment/' + name, '-n', NS, '--timeout=180s'])
+    apply_bundle(manifest, kube, owned_nodes, args.load_cached_images)
     print('Metrics laboratory ready. ClusterIP only; use explicit loopback port-forwards. Secret preserved on reapply.')
+
 
 
 if __name__ == '__main__':

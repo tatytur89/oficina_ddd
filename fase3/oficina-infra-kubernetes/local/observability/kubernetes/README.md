@@ -1,10 +1,12 @@
-# Metricas no Kubernetes local
+# Observabilidade no Kubernetes local
+
+O caminho recomendado atual e a [telemetria completa](TELEMETRY.md): `telemetry.py --apply` e `check_telemetry.py`, com kubeconfig/context explicitos conforme esse guia. A extensao acrescenta logs/traces da API e dashboard completo de 18 paineis. Abaixo permanece a baseline metrics-only (15 paineis) para uso deliberadamente restrito. Aplicar a baseline depois da extensao substitui a configuracao Grafana pela versao somente metricas.
 
 Este laboratorio instala Prometheus e Grafana no namespace `oficina-observability-fase3` do cluster kind ja existente `oficina-local-fase3`. A descoberta coleta cada Pod Ready/Running da API no namespace `oficina-fase3`, somente na porta `management`. Nao usa a API Compose como fonte.
 
 O painel `oficina-kubernetes-local` deriva do dashboard versionado: conserva os 15 paineis Prometheus e omite os tres paineis de logs/traces, que dependem de outra entrega. Grafana tem apenas o datasource Prometheus. CPU e memoria continuam sendo do processo/JVM; nao ha coleta kubelet/cAdvisor, Auth ou banco neste modulo.
 
-## Aplicar
+## Aplicar somente a baseline de metricas
 
 Requisitos: Python com `../requirements-check.txt`, Docker e kubectl; cluster e API prontos. A partir deste diretorio:
 
@@ -44,8 +46,12 @@ python -m unittest discover -s . -p 'test_*.py'
 python metrics.py --render
 ```
 
-Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces Kubernetes, metricas de nodes/pods e persistencia remota continuam pendentes.
+Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces da API estao disponiveis e validados pela extensao completa; nao fazem parte desta baseline. Metricas de nodes/pods, instrumentacao de Auth/banco/gateway, carga do HPA, persistencia remota e nuvem continuam pendentes.
 
 ## Evidencia local registrada
 
 Apply e reaplicacao passaram, preservando o Secret. O checker executado no cluster confirmou dois Pods API Ready, dois targets UP, 15 paineis e 15 consultas aprovadas, janela de 30 dias e cinco regras saudaveis. Prometheus e Grafana ficaram Ready. Os 16 testes offline tambem passaram. Relatorios regeneraveis ficam em `target/` e nao acompanham os fontes; a verificacao nao afirma teste visual de UI, disparo de todos os alertas ou deploy AWS.
+
+## Evidencia da extensao completa
+
+Apply e reapply aprovados com Secret preservado, cinco Deployments de observabilidade Ready e dois Pods API Ready com dois containers cada. `check_telemetry.py` confirmou dois targets UP, 18 paineis/15 consultas Prometheus, janela 30, cinco regras saudaveis e log/trace da mesma requisicao API no Loki/Tempo Kubernetes. Evidencia regeneravel: `target/kubernetes-telemetry-check.log` na raiz do laboratorio. 34 testes locais passaram; a baseline anterior tinha 16 testes. Isso nao afirma disparo de todos os alertas, teste visual dos paineis nem telemetria dos demais componentes.
