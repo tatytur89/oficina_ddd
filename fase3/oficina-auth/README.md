@@ -1,5 +1,7 @@
 # Oficina Auth
 
+[Metricas privadas, logs seguros e traces OTLP](docs/observabilidade.md).
+
 [Execucao integrada no Kubernetes local](docs/kubernetes-local.md).
 
 [CI/CD e entrega de releases validadas ao Kubernetes local](docs/ci-cd-local.md).

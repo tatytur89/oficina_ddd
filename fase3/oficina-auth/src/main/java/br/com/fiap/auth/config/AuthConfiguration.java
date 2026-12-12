@@ -41,6 +41,11 @@ public final class AuthConfiguration {
     }
 
     public static Components fromEnvironment(Map<String, String> environment, Clock clock) {
+        return fromEnvironment(environment, clock, null);
+    }
+
+    public static Components fromEnvironment(Map<String, String> environment, Clock clock,
+                                             br.com.fiap.auth.observability.AuthTelemetry telemetry) {
         try {
             KeyFactory factory = KeyFactory.getInstance("RSA");
             var publicKey = (RSAPublicKey) factory.generatePublic(new X509EncodedKeySpec(
@@ -51,7 +56,7 @@ public final class AuthConfiguration {
                     required(environment, "AUTH_ISSUER"), clock, additionalPublicKeys(environment));
             var clients = new PostgresClientLookup(required(environment, "JDBC_DATABASE_URL"),
                     required(environment, "DB_USERNAME"), databasePassword(environment));
-            return new Components(new AuthenticationService(clients, issuer), issuer);
+            return new Components(new AuthenticationService(telemetry == null ? clients : telemetry.observeLookup(clients), issuer), issuer);
         } catch (Exception failure) {
             // Configuration may contain paths, secret contents or JDBC parameters.
             // Keep startup errors safe even if a transport prints the exception.

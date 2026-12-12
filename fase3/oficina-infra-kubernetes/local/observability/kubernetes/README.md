@@ -46,7 +46,7 @@ python -m unittest discover -s . -p 'test_*.py'
 python metrics.py --render
 ```
 
-Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces da API estao disponiveis e validados pela extensao completa; nao fazem parte desta baseline. Instrumentacao funcional de Auth/banco/gateway, persistencia remota e validacao de carga na nuvem continuam pendentes. A coleta local de recursos esta disponivel na extensao RESOURCES.md.
+Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces da API estao disponiveis e validados pela extensao completa; nao fazem parte desta baseline. Instrumentacao local de Auth/banco/gateway concluida na extensao COMPONENTS.md; persistencia remota e carga na nuvem continuam pendentes. A coleta local de recursos esta disponivel na extensao RESOURCES.md.
 
 ## Evidencia local registrada
 
@@ -60,8 +60,18 @@ Apply e reapply aprovados com Secret preservado, cinco Deployments de observabil
 
 [Procedimento de carga](HPA.md): limite configurado 400 RPS, 24 workers, 180 segundos; vazao efetiva 308,63 RPS, 55.553 respostas HTTP 200 e zero erros. Pico CPU 82%, escala autonoma 2 -> 3 -> 2 Pods Ready, sem mudar spec HPA, imagem ou template. Retorno estavel em 252,5 segundos totais (aproximadamente 72,5 segundos de cooldown). Relatorio `fase3/oficina-infra-kubernetes/target/hpa-load-summary.json` na raiz do laboratorio; a verificacao completa posterior em `target/kubernetes-post-hpa-telemetry.log` tambem passou.
 
-Suite atual: 57 testes de observabilidade/carga aprovados; os 16 testes da baseline metrics-only sao evidencia historica. Capacidade e escala cloud, instrumentacao funcional de Auth/banco/gateway e cenarios de alertas restantes continuam sendo entregas separadas. O teste local nao exercitou o maximo de cinco replicas nem demonstra capacidade de producao.
+Suite atual: 72 testes de observabilidade aprovados; os 16 testes da baseline metrics-only sao evidencia historica. Instrumentacao local de Auth/banco/gateway concluida; capacidade/escala cloud e cenarios restantes de alertas continuam pendentes. O teste local nao exercitou o maximo de cinco replicas nem demonstra capacidade de producao.
 
 ## Extensao de recursos validada
 
-Ver [RESOURCES.md](RESOURCES.md): oito paineis adicionais com CPU/memoria dos dois nodes e dos Pods/containers, autenticacao e TLS verificado, RBAC minimo e coleta real conferida. A suite atual tem 57 testes aprovados. Os 18 paineis da aplicacao e a correlacao Loki/Tempo continuam funcionando.
+Ver [RESOURCES.md](RESOURCES.md): oito paineis adicionais com CPU/memoria dos dois nodes e dos Pods/containers, autenticacao e TLS verificado, RBAC minimo e coleta real conferida. A suite atual tem 72 testes aprovados. Os 18 paineis da aplicacao e a correlacao Loki/Tempo continuam funcionando.
+
+## Instrumentacao local de Auth, banco e gateway concluida
+
+A [extensao de componentes](COMPONENTS.md) acrescenta 12 paineis no dashboard `oficina-componentes`, separado dos 18 da API e oito de recursos Kubernetes. Auth HTTP possui metricas privadas de resultados/latencia, consulta ao banco e uptime, logs JSON seguros e SDK OpenTelemetry. PostgreSQL fornece apenas metricas operacionais, com role propria read-only, sem SELECT nas tabelas de negocio; nao coleta SQL logs, query samples, top queries ou planos. O gateway fornece metricas privadas, JSON no stdout e traces OTLP. Seus logs nao sao enviados ao Loki.
+
+O checker real `target/components-final-check.log` passou: tres targets e 12 consultas com dados; mesma cadeia gateway -> Auth SERVER -> lookup DB CLIENT comprovada com trace ID e parent IDs, log Auth no Loki e stdout gateway correlacionados, privacidade conferida e `api_token_accepted=true`. O span DB e CLIENT da Auth, nao instrumentacao SERVER do PostgreSQL. Nenhum dado de autenticacao ou credencial faz parte desta documentacao.
+
+Gates desta etapa: 72 testes da observabilidade, quatro testes dos wrappers, oito do helper Banco e 65 testes Maven da Auth aprovados. O CI remoto confirmado e do commit `1c1ef3e`, [execucao 49022347787](https://github.com/tatytur89/oficina_ddd/actions/runs/49022347787); os ajustes novos ainda nao foram commitados nem demonstrados nessa execucao. Relatorios em target sao regeneraveis e nao acompanham os fontes.
+
+Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Permanecem cenarios adicionais de alertas, reconciliacao final de docs/diagramas, IaC e deploy validado em nuvem, quatro repositorios remotos e ativacao de CD pelo owner. A Auth executada por HTTP nao comprova Lambda implantada; CI aprovado nao comprova CD opt-in executado.

@@ -15,7 +15,7 @@ Os fontes atuais estao organizados em quatro projetos independentes, publicados 
 
 - API: suite completa atual com 542 testes, 539 aprovados e tres opt-in ignorados, com gate de cobertura aprovado. Regressao PostgreSQL atual: 43 testes aprovados em seis classes, incluindo media por OS/status.
 - Autenticacao: Maven verify aprovado; gates Python de release, integridade e formato OCI aprovados.
-- Observabilidade: 18 paineis da aplicacao e oito paineis adicionais de recursos Kubernetes. Coleta TLS autenticada nos dois nodes, com CPU/memoria de 10 Pods Ready da Fase 3 e 12 containers verificados. Logs e traces da mesma requisicao API confirmados no Loki/Tempo; suite de 57 testes aprovada. Ver [recursos Kubernetes](oficina-infra-kubernetes/local/observability/kubernetes/RESOURCES.md). Instrumentacao funcional de Auth/banco/gateway e validacoes em nuvem permanecem pendentes.
+- Observabilidade: 18 paineis da aplicacao e oito paineis adicionais de recursos Kubernetes. Coleta TLS autenticada nos dois nodes, com CPU/memoria de 10 Pods Ready da Fase 3 e 13 containers verificados. Logs e traces da mesma requisicao API confirmados no Loki/Tempo; suite atual de 72 testes de observabilidade aprovada. Ver [recursos Kubernetes](oficina-infra-kubernetes/local/observability/kubernetes/RESOURCES.md). Instrumentacao local de Auth/banco/gateway foi concluida na extensao de componentes; validacoes em nuvem permanecem pendentes.
 - Kubernetes: cluster separado com dois nodes, PostgreSQL, Job de migracao, Auth, API, gateway e HPA 2..5. Foram aprovadas 33 verificacoes HTTP, alem do verificador de ownership, imagens, migracoes, autorizacao e metricas.
 - Entrega local: pacotes reais API/Auth identificados como snapshots de fontes, com checksums e imagem verificados antes do rollout. Os quatro workflows separados passaram no lint; planos finais da infraestrutura local apresentaram cinco recursos sem mudancas.
 
@@ -45,8 +45,18 @@ Proteger a branch e revisar codigo/workflows antes de permitir sua execucao em r
 
 Publicar os quatro repositorios remotos separados, configurar protecoes de branches e acesso de avaliacao, ativar e executar os pipelines remotos, provisionar/validar os ambientes de nuvem e completar os materiais finais exigidos no edital. A publicacao nesta branch disponibiliza o codigo atual sem afirmar que essas etapas externas ja foram realizadas.
 
-CI confirmado para `d751a0f`: [execucao 48981708153](https://github.com/tatytur89/oficina_ddd/actions/runs/48981708153) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
+CI confirmado para `1c1ef3e`: [execucao 49022347787](https://github.com/tatytur89/oficina_ddd/actions/runs/49022347787) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
 
 Carga HPA local validada ([procedimento](oficina-infra-kubernetes/local/observability/kubernetes/HPA.md)): limite configurado 400 RPS, 24 workers, 180 segundos; vazao efetiva 308,63 RPS, 55.553 GETs HTTP 200 e zero erros. CPU atingiu 82% e o HPA escalou autonomamente 2 -> 3 -> 2 Pods Ready, sem alterar spec, imagem ou template. Retorno estavel registrado em 252,5 segundos totais, aproximadamente 72,5 segundos apos a carga. A verificacao completa de telemetria posterior tambem passou. Isso nao comprova capacidade ou escala dos futuros ambientes cloud.
 
 O resultado do CI de cada publicacao deve ser consultado pelo SHA correspondente; o registro acima identifica uma execucao concluida.
+
+## Instrumentacao local de Auth, banco e gateway concluida
+
+A [extensao de componentes](oficina-infra-kubernetes/local/observability/kubernetes/COMPONENTS.md) acrescenta 12 paineis no dashboard `oficina-componentes`, separado dos 18 da API e oito de recursos Kubernetes. Auth HTTP possui metricas privadas de resultados/latencia, consulta ao banco e uptime, logs JSON seguros e SDK OpenTelemetry. PostgreSQL fornece apenas metricas operacionais, com role propria read-only, sem SELECT nas tabelas de negocio; nao coleta SQL logs, query samples, top queries ou planos. O gateway fornece metricas privadas, JSON no stdout e traces OTLP. Seus logs nao sao enviados ao Loki.
+
+O checker real `target/components-final-check.log` passou: tres targets e 12 consultas com dados; mesma cadeia gateway -> Auth SERVER -> lookup DB CLIENT comprovada com trace ID e parent IDs, log Auth no Loki e stdout gateway correlacionados, privacidade conferida e `api_token_accepted=true`. O span DB e CLIENT da Auth, nao instrumentacao SERVER do PostgreSQL. Nenhum dado de autenticacao ou credencial faz parte desta documentacao.
+
+Gates desta etapa: 72 testes da observabilidade, quatro testes dos wrappers, oito do helper Banco e 65 testes Maven da Auth aprovados. O CI remoto confirmado e do commit `1c1ef3e`, [execucao 49022347787](https://github.com/tatytur89/oficina_ddd/actions/runs/49022347787); essa execucao identifica a versao publicada naquele momento; consultar o CI pelo SHA da publicacao mais recente. Relatorios em target sao regeneraveis e nao acompanham os fontes.
+
+Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Permanecem cenarios adicionais de alertas, reconciliacao final de docs/diagramas, IaC e deploy validado em nuvem, quatro repositorios remotos e ativacao de CD pelo owner. A Auth executada por HTTP nao comprova Lambda implantada; CI aprovado nao comprova CD opt-in executado.

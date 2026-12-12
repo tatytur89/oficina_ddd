@@ -44,7 +44,9 @@ def digest(root):
     values = {}
     for path in root.rglob("*"):
         rel = path.relative_to(root)
-        if path.is_file() and not any(part.startswith(".") for part in rel.parts) and path.suffix in (".tf", ".ps1"):
+        if (path.is_file() and not any(part.startswith(".") for part in rel.parts)
+                and not any(part.startswith("source-backup-") for part in rel.parts[:-1])
+                and path.suffix in (".tf", ".ps1")):
             values[rel.as_posix()] = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     return values
 
@@ -137,7 +139,7 @@ def deploy(config, checkout, name, allowed, variables, apply):
     # Plan/state may contain sensitive values: keep in pre-protected private directory.
     fd, plan_name = tempfile.mkstemp(suffix=".tfplan", dir=state.parent)
     os.close(fd)
-    backup = Path(tempfile.mkdtemp(prefix="source-backup-", dir=state.parent)) if changed else None
+    backup = Path(tempfile.mkdtemp(prefix=".source-backup-", dir=state.parent)) if changed else None
     apply_started = False
     try:
         # Whitelist only existing TF/PS sources. Never copy state, generated files,

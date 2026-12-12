@@ -61,13 +61,74 @@ resource "helm_release" "traefik" {
     ports = {
       web       = { port = 8000, hostPort = 80 }
       websecure = { port = 8443, hostPort = 443 }
+      metrics = {
+        port          = 9100
+        exposedPort   = 9100
+        expose        = { default = false }
+        observability = { accessLogs = false, tracing = false }
+      }
     }
-    metrics = { prometheus = null }
+    # Private pod/service endpoint only: never add metrics to hostPort or the public web service.
+    metrics = {
+      addInternals = false
+      prometheus = {
+        entryPoint           = "metrics"
+        addEntryPointsLabels = true
+        addRoutersLabels     = true
+        addServicesLabels    = true
+        headerLabels         = {}
+        service              = { enabled = true }
+        serviceMonitor       = { enabled = false }
+      }
+    }
+    # Propagate W3C traceparent/tracestate only; no user-controlled baggage.
+    env = [{ name = "OTEL_PROPAGATORS", value = "tracecontext" }]
+    tracing = {
+      serviceName             = "oficina-gateway"
+      addInternals            = false
+      sampleRate              = 1.0
+      capturedRequestHeaders  = []
+      capturedResponseHeaders = []
+      safeQueryParams         = []
+      resourceAttributes      = { "deployment.environment.name" = "local" }
+      otlp = {
+        enabled = true
+        http = {
+          enabled  = true
+          endpoint = "http://otel-collector.oficina-observability-fase3.svc.cluster.local:4318/v1/traces"
+          headers  = {}
+        }
+        grpc = { enabled = false }
+      }
+    }
     resources = {
       requests = { cpu = "50m", memory = "64Mi" }
       limits   = { cpu = "250m", memory = "256Mi" }
     }
-    accessLog = { enabled = false }
+    # Allowlist only bounded operational fields; omit request paths, query values, clients and every header.
+    accessLog = {
+      enabled       = true
+      format        = "json"
+      addInternals  = false
+      bufferingSize = 0
+      fields = {
+        defaultMode = "drop"
+        names = {
+          StartUTC         = "keep"
+          Duration         = "keep"
+          RequestMethod    = "keep"
+          DownstreamStatus = "keep"
+          OriginStatus     = "keep"
+          RouterName       = "keep"
+          ServiceName      = "keep"
+          entryPointName   = "keep"
+          TraceId          = "keep"
+          SpanId           = "keep"
+        }
+        headers         = { defaultMode = "drop", names = {} }
+        queryParameters = { defaultMode = "drop" }
+      }
+    }
   })]
 
   lifecycle {
