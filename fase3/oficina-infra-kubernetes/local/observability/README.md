@@ -123,3 +123,19 @@ Cloud, autenticacao/TLS entre componentes, alta disponibilidade, retencao gerenc
 Para cada status, selecionar intervalos com inicio conhecido e fim >= agora UTC menos N dias e fim < agora UTC. Somar as duracoes por OS/status, depois calcular a media dessas somas entre as OS distintas da amostra. Reentradas da mesma OS aumentam sua duracao somada, sem multiplicar seu peso na media. Intervalos abertos, futuros e legados de inicio desconhecido ficam fora do calculo.
 
 `OBSERVABILITY_STATUS_WINDOW_DAYS` configura N entre 1 e 365; padrao 30. O seletor de tempo do Grafana muda o historico exibido do gauge, nao a janela SQL. Manter a configuracao igual entre replicas. Os paineis de amostras e janela contextualizam a media: zero sem amostras nao indica atendimento instantaneo. O FunctionTimer antigo `oficina_os_tempo_status_seconds_sum/count` continua disponivel para compatibilidade e conta intervalos de todo o historico; nao e a media por OS e deixou de alimentar esse painel.
+
+### Verificacao runtime dos 18 paineis
+
+A stack Compose foi iniciada a partir destes fontes com configuracao privada explicita. Grafana HTTP local confirmou o UID `oficina-operacao-local` e 18 paineis; as 15 consultas Prometheus do dashboard retornaram sucesso pela fonte provisionada. A media e as amostras retornaram seis series por status, e a janela retornou uma serie com valor 30; `oficina_observabilidade_consulta_sucesso=1`. Tempo e Loki confirmaram o mesmo trace ID e UUID de correlacao da requisicao de verificacao.
+
+Evidencias regeneraveis: `oficina-api/target/grafana-runtime-check.log` e `target/grafana-panels-runtime.json` no laboratorio; targets nao sao fontes versionadas. CI do commit `80ef951`: [execucao aprovada 48892207525](https://github.com/tatytur89/oficina_ddd/actions/runs/48892207525). A versao numerica interna do Grafana pode diferir do JSON provisionado; UID, paineis e consultas foram conferidos diretamente.
+
+Esta evidencia e de Compose, nao de coleta observavel Kubernetes. Tambem nao afirma que todos os alertas estao inativos: uma regra pode permanecer ativa por uma OS antiga ou pela janela de avaliacao. Os testes anteriores de firing/resolved de OS demorada e indisponibilidade continuam sendo evidencias distintas.
+
+Repetir o verificador a partir da raiz do repositorio, usando a API Compose em loopback:
+
+```powershell
+python fase3/oficina-api/scripts/check_observability.py --gateway http://127.0.0.1:18089 --timeout 90
+```
+
+O comando foi repetido com sucesso nesta revisao. A conferencia visual manual dos graficos e opcional e nao foi apresentada como teste de UI executado.

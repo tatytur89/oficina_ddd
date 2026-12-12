@@ -15,7 +15,7 @@ Os fontes atuais estao organizados em quatro projetos independentes, publicados 
 
 - API: suite completa atual com 542 testes, 539 aprovados e tres opt-in ignorados, com gate de cobertura aprovado. Regressao PostgreSQL atual: 43 testes aprovados em seis classes, incluindo media por OS/status.
 - Autenticacao: Maven verify aprovado; gates Python de release, integridade e formato OCI aprovados.
-- Observabilidade: dashboard fonte atualizado para 18 paineis e cinco alertas, incluindo media por OS/status, amostras e janela UTC. Configuracao validada estaticamente; API snapshot implantada com 2/2 replicas Ready e endpoint Prometheus real expondo os tres novos gauges, janela 30 e consulta SQL disponivel. Os novos paineis ainda nao tiveram rollout real comprovado no Grafana. No laboratorio anterior, logs/traces correlacionados e alertas de OS demorada e indisponibilidade em firing/resolved foram comprovados.
+- Observabilidade: dashboard fonte atualizado para 18 paineis e cinco alertas, incluindo media por OS/status, amostras e janela UTC. No Compose, Grafana real com 18 paineis e 15 consultas Prometheus executadas com sucesso, incluindo media por OS/status, amostras e janela 30. Novos gauges coletados no Prometheus e log/trace da mesma requisicao confirmados. Isso nao comprova coleta da stack observavel no Kubernetes. Separadamente, a API snapshot Kubernetes ficou 2/2 Ready e expos os gauges em seu endpoint. No laboratorio anterior, logs/traces correlacionados e alertas de OS demorada e indisponibilidade em firing/resolved foram comprovados.
 - Kubernetes: cluster separado com dois nodes, PostgreSQL, Job de migracao, Auth, API, gateway e HPA 2..5. Foram aprovadas 33 verificacoes HTTP, alem do verificador de ownership, imagens, migracoes, autorizacao e metricas.
 - Entrega local: pacotes reais API/Auth identificados como snapshots de fontes, com checksums e imagem verificados antes do rollout. Os quatro workflows separados passaram no lint; planos finais da infraestrutura local apresentaram cinco recursos sem mudancas.
 
@@ -44,3 +44,5 @@ Proteger a branch e revisar codigo/workflows antes de permitir sua execucao em r
 ## Pendencias de entrega
 
 Publicar os quatro repositorios remotos separados, configurar protecoes de branches e acesso de avaliacao, ativar e executar os pipelines remotos, provisionar/validar os ambientes de nuvem e completar os materiais finais exigidos no edital. A publicacao nesta branch disponibiliza o codigo atual sem afirmar que essas etapas externas ja foram realizadas.
+
+CI confirmado para `80ef951`: [execucao 48892207525](https://github.com/tatytur89/oficina_ddd/actions/runs/48892207525) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
