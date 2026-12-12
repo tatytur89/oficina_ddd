@@ -46,7 +46,7 @@ python -m unittest discover -s . -p 'test_*.py'
 python metrics.py --render
 ```
 
-Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces da API estao disponiveis e validados pela extensao completa; nao fazem parte desta baseline. Metricas de nodes/pods, instrumentacao de Auth/banco/gateway, carga do HPA, persistencia remota e nuvem continuam pendentes.
+Esses gates integram o CI raiz e o workflow independente de infraestrutura. O apply permanece explicito e separado do CD opt-in; nao exige acesso a AWS. Logs/traces da API estao disponiveis e validados pela extensao completa; nao fazem parte desta baseline. Metricas de nodes/pods, instrumentacao de Auth/banco/gateway, persistencia remota e validacao de carga na nuvem continuam pendentes.
 
 ## Evidencia local registrada
 
@@ -54,4 +54,10 @@ Apply e reaplicacao passaram, preservando o Secret. O checker executado no clust
 
 ## Evidencia da extensao completa
 
-Apply e reapply aprovados com Secret preservado, cinco Deployments de observabilidade Ready e dois Pods API Ready com dois containers cada. `check_telemetry.py` confirmou dois targets UP, 18 paineis/15 consultas Prometheus, janela 30, cinco regras saudaveis e log/trace da mesma requisicao API no Loki/Tempo Kubernetes. Evidencia regeneravel: `target/kubernetes-telemetry-check.log` na raiz do laboratorio. 34 testes locais passaram; a baseline anterior tinha 16 testes. Isso nao afirma disparo de todos os alertas, teste visual dos paineis nem telemetria dos demais componentes.
+Apply e reapply aprovados com Secret preservado, cinco Deployments de observabilidade Ready e dois Pods API Ready com dois containers cada. `check_telemetry.py` confirmou dois targets UP, 18 paineis/15 consultas Prometheus, janela 30, cinco regras saudaveis e log/trace da mesma requisicao API no Loki/Tempo Kubernetes. Evidencia regeneravel: `target/kubernetes-telemetry-check.log` na raiz do laboratorio. 44 testes locais passaram; a baseline anterior tinha 16 testes. Isso nao afirma disparo de todos os alertas, teste visual dos paineis nem telemetria dos demais componentes.
+
+## Carga HPA local validada
+
+[Procedimento de carga](HPA.md): limite configurado 400 RPS, 24 workers, 180 segundos; vazao efetiva 308,63 RPS, 55.553 respostas HTTP 200 e zero erros. Pico CPU 82%, escala autonoma 2 -> 3 -> 2 Pods Ready, sem mudar spec HPA, imagem ou template. Retorno estavel em 252,5 segundos totais (aproximadamente 72,5 segundos de cooldown). Relatorio `fase3/oficina-infra-kubernetes/target/hpa-load-summary.json` na raiz do laboratorio; a verificacao completa posterior em `target/kubernetes-post-hpa-telemetry.log` tambem passou.
+
+Suite atual: 44 testes de observabilidade/carga aprovados; os 16 testes da baseline metrics-only sao evidencia historica. Capacidade e escala cloud, metricas de nodes/pods, instrumentacao de Auth/banco/gateway e cenarios de alertas restantes continuam sendo entregas separadas. O teste local nao exercitou o maximo de cinco replicas nem demonstra capacidade de producao.
