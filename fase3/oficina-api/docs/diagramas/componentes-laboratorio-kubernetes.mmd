@@ -1,4 +1,4 @@
-flowchart LR
+flowchart TB
     USER[Cliente ou administrador]
     subgraph LAB[Laboratorio implementado - kind oficina-local-fase3]
         subgraph ING[Namespace oficina-ingress]
@@ -16,6 +16,10 @@ flowchart LR
             DB[(PostgreSQL 16 - volume local)]
         end
         MS[metrics-server - kube-system]
+        subgraph OBSNS[Namespace oficina-observability-fase3]
+            OBS["Prometheus e Grafana<br/>Loki, Tempo e Collector"]
+            ALERT["Alertmanager e webhook interno<br/>cinco regras validadas"]
+        end
     end
     USER -->|Host oficina-fase3.local, porta 8091 loopback| T
     T -->|CPF com limite 10 req/s| AUTH
@@ -35,7 +39,11 @@ flowchart LR
     REL --> API
     RELAUTH[Release Auth validada] --> AUTH
     API --- NOTE[Management 9090 interno, SMTP desativado]
-    OBS["Observabilidade Compose validada separadamente<br/>nao coleta este cluster automaticamente"]
-    LAB --- OBS
+    API -->|metricas privadas, logs e traces| OBS
+    AUTH -->|metricas privadas, logs e traces| OBS
+    T -->|metricas e traces, logs somente stdout| OBS
+    DB -->|estatisticas operacionais, role restrita| OBS
+    NODES[Dois kubelets - TLS e RBAC restrito] -->|CPU e memoria| OBS
+    OBS --> ALERT
     LIMIT[Laboratorio nao comprova deploy AWS]
     LAB --- LIMIT

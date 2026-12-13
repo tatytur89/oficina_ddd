@@ -92,4 +92,4 @@ Os testes locais verificam o envelope e o nucleo. Validacao real de IAM, rede pr
 
 ## Dados e telemetria
 
-Nao versionar .generated, .env reais, privadas, credenciais ou tokens. A Function nao registra corpos, CPF, JWT, senhas ou excecoes SQL; startup local registra apenas evento fixo. CPF sozinho identifica, mas nao prova posse do documento: esse e o fluxo academico definido na ADR. Telemetria completa sera adicionada na etapa de observabilidade.
+Nao versionar .generated, .env reais, privadas, credenciais ou tokens. A Function nao registra corpos, CPF, JWT, senhas ou excecoes SQL; startup local registra apenas evento fixo. CPF sozinho identifica, mas nao prova posse do documento: esse e o fluxo academico definido na ADR. A Auth HTTP possui metricas privadas, logs JSON e spans reais SERVER/DB CLIENT: ver [observabilidade](docs/observabilidade.md). O adaptador Lambda nao inicia esses listeners locais; instrumentacao e deploy cloud continuam pendentes.

@@ -6,7 +6,8 @@ Revisao baseada no codigo, nas migrations V001 a V004 e nos manifests versionado
 |---|---|---|
 | [Modelo de dados](modelo-dados.svg) | [Mermaid](modelo-dados.mmd) | Schema PostgreSQL real V001 a V004 confrontado com JPA |
 | [Autenticacao e abertura](autenticacao-abertura-os.svg) | [Mermaid](autenticacao-abertura-os.mmd) | Fluxo cliente implementado com Auth HTTP no laboratorio Kubernetes |
-| [Kubernetes local](componentes-laboratorio-kubernetes.svg) | [Mermaid](componentes-laboratorio-kubernetes.mmd) | Laboratorio kind isolado; observabilidade nao implantada dentro do cluster |
+| [Kubernetes local](componentes-laboratorio-kubernetes.svg) | [Mermaid](componentes-laboratorio-kubernetes.mmd) | Laboratorio kind isolado com observabilidade Kubernetes e entrega local de alertas |
+| [Observabilidade Kubernetes](observabilidade-kubernetes.svg) | [Mermaid](observabilidade-kubernetes.mmd) | Coleta real por componente, dashboards, logs/traces e webhook privado |
 | [Alvo AWS](componentes-alvo-aws.svg) | [Mermaid](componentes-alvo-aws.mmd) | Arquitetura futura; nao comprova Lambda, Gateway ou EKS em operacao |
 
 Os SVGs sao vetoriais e podem ser ampliados. Foram renderizados e conferidos visualmente. Para atualizar uma imagem com Mermaid CLI 12.2.0 e um Chromium disponivel, executar nesta pasta:
@@ -37,4 +38,8 @@ Datas da OS e excluida_em permanecem TIMESTAMP WITHOUT TIME ZONE / LocalDateTime
 
 A Auth no laboratorio e servidor HTTP Java em Pod, mesmo contendo adaptador Lambda no codigo. Traefik usa entrada loopback 8091, publica JWKS e limita /api/v1/auth/clientes/token. API e Auth usam Services internos; PostgreSQL ocupa namespace separado. A API verifica JWT e consulta novamente o status do cliente antes de autorizar; o gateway nao substitui esse controle.
 
-A stack de observabilidade validada em Compose e separada; coleta no Kubernetes precisa de implantacao propria. OTLP da API e opt-in. Management 9090 nao passa pelo Ingress de negocio. Homologacao e producao AWS, estados e deployments precisam de comprovacao propria; testes locais e diretorios Terraform nao demonstram isso.
+A stack Compose e separada da implantacao Kubernetes, que tambem foi aplicada e validada. No cluster, Prometheus coleta API/Auth/Traefik diretamente e dois kubelets com TLS e RBAC restrito; estatisticas operacionais PostgreSQL passam pelo Collector. Sidecars enviam logs JSON API/Auth ao Loki; traces seguem ao Tempo. Logs do gateway permanecem somente no stdout, e o span de banco e CLIENT da Auth, sem span SERVER PostgreSQL nativo. Management 9090 nao passa pelo Ingress de negocio.
+
+Grafana possui 18 paineis da API, oito de recursos e 12 de componentes. As cinco regras Prometheus encaminham firing/resolved ao Alertmanager e receptor webhook privados; nao ha canal externo. O canario isolado confirmou dez transicoes com as regras originais e janela real de cinco minutos, sem interromper API/banco. [Procedimento e limites](../../../oficina-infra-kubernetes/local/observability/kubernetes/ALERTS.md).
+
+Homologacao e producao AWS, estados e deployments precisam de comprovacao propria; testes locais e diretorios Terraform nao demonstram isso. O CI dos quatro componentes foi aprovado no commit `6c4e956`; o CD opt-in depende do owner e ainda nao comprova entrega automatica.

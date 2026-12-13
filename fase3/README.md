@@ -1,5 +1,7 @@
 # Fase 3 — projetos e execucao local
 
+[Arquitetura atual, responsabilidades e limites](ARQUITETURA-ATUAL.md).
+
 Consulte a [matriz de requisitos, evidencias e pendencias](REQUISITOS-E-ENTREGA.md) e os [diagramas atuais e de arquitetura alvo](oficina-api/docs/diagramas/README.md).
 
 Os fontes atuais estao organizados em quatro projetos independentes, publicados juntos na branch `isac` do repositorio original. Os arquivos da raiz do repositorio conservam a Fase 2. Esta organizacao em diretorios ainda nao substitui a entrega dos quatro repositorios remotos exigida na Fase 3.
@@ -45,7 +47,7 @@ Proteger a branch e revisar codigo/workflows antes de permitir sua execucao em r
 
 Publicar os quatro repositorios remotos separados, configurar protecoes de branches e acesso de avaliacao, ativar e executar os pipelines remotos, provisionar/validar os ambientes de nuvem e completar os materiais finais exigidos no edital. A publicacao nesta branch disponibiliza o codigo atual sem afirmar que essas etapas externas ja foram realizadas.
 
-CI confirmado para `16108f6`: [execucao 49036177469](https://github.com/tatytur89/oficina_ddd/actions/runs/49036177469) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
+CI confirmado para `6c4e956`: [execucao 49052297855](https://github.com/tatytur89/oficina_ddd/actions/runs/49052297855) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
 
 Carga HPA local validada ([procedimento](oficina-infra-kubernetes/local/observability/kubernetes/HPA.md)): limite configurado 400 RPS, 24 workers, 180 segundos; vazao efetiva 308,63 RPS, 55.553 GETs HTTP 200 e zero erros. CPU atingiu 82% e o HPA escalou autonomamente 2 -> 3 -> 2 Pods Ready, sem alterar spec, imagem ou template. Retorno estavel registrado em 252,5 segundos totais, aproximadamente 72,5 segundos apos a carga. A verificacao completa de telemetria posterior tambem passou. Isso nao comprova capacidade ou escala dos futuros ambientes cloud.
 
@@ -57,7 +59,7 @@ A [extensao de componentes](oficina-infra-kubernetes/local/observability/kuberne
 
 O checker real `target/components-final-check.log` passou: tres targets e 12 consultas com dados; mesma cadeia gateway -> Auth SERVER -> lookup DB CLIENT comprovada com trace ID e parent IDs, log Auth no Loki e stdout gateway correlacionados, privacidade conferida e `api_token_accepted=true`. O span DB e CLIENT da Auth, nao instrumentacao SERVER do PostgreSQL. Nenhum dado de autenticacao ou credencial faz parte desta documentacao.
 
-Gates desta etapa: 72 testes da observabilidade, quatro testes dos wrappers, oito do helper Banco e 65 testes Maven da Auth aprovados. O CI remoto confirmado e do commit `16108f6`, [execucao 49036177469](https://github.com/tatytur89/oficina_ddd/actions/runs/49036177469); essa execucao identifica a versao publicada naquele momento; consultar o CI pelo SHA da publicacao mais recente. Relatorios em target sao regeneraveis e nao acompanham os fontes.
+Gates desta etapa: 72 testes da observabilidade, quatro testes dos wrappers, oito do helper Banco e 65 testes Maven da Auth aprovados. O CI remoto confirmado e do commit `6c4e956`, [execucao 49052297855](https://github.com/tatytur89/oficina_ddd/actions/runs/49052297855); essa execucao identifica a versao publicada naquele momento; consultar o CI pelo SHA da publicacao mais recente. Relatorios em target sao regeneraveis e nao acompanham os fontes.
 
 Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Permanecem canais externos de notificacao, reconciliacao final de docs/diagramas, IaC e deploy validado em nuvem, quatro repositorios remotos e ativacao de CD pelo owner. A Auth executada por HTTP nao comprova Lambda implantada; CI aprovado nao comprova CD opt-in executado.
 

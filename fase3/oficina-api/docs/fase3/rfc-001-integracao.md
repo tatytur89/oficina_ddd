@@ -38,3 +38,7 @@ Antes de separar estados já aplicados, inventariar recursos. Usar migração/im
 Reaproveitar testes de domínio/arquitetura, fluxo de OS, concorrência e smoke isolado. Adicionar testes de contrato, identidade/perfil e acesso a recurso de terceiro. CI confirma schema em PostgreSQL e builds por SHA. Testes locais não comprovam IAM, rede, Lambda ou RDS; esses contratos recebem smoke real em homologação.
 
 Cada projeto terá README e diagrama próprios; esta documentação fornece a visão integrada inicial. Evoluir ER, RFCs e ADRs junto das implementações. Vídeo/PDF e links externos só serão preenchidos com evidências reais.
+
+## Estado consolidado
+
+A implementacao local inclui Auth/JWT, gateway, historico transacional, observabilidade Kubernetes e entrega local de alertas. A infraestrutura serverless/entrada AWS, os quatro repositorios remotos e homologacao/producao continuam pendentes. Ver [arquitetura atual](../../../ARQUITETURA-ATUAL.md); os passos incrementais acima preservam a ordem original, nao uma lista de funcionalidades ainda ausentes.

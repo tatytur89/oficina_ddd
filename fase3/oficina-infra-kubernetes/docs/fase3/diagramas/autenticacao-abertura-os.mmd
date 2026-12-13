@@ -1,55 +1,50 @@
 sequenceDiagram
     autonumber
-    participant C as Cliente
-    participant G as Gateway
-    participant F as Function de autenticacao
-    participant B as PostgreSQL
-    participant A as Aplicacao
-    participant O as Coletor de observabilidade
-    C->>G: POST /api/v1/auth/clientes/token com CPF
-    G->>F: Requisicao com limite por rota e contexto W3C
-    F->>F: Normalizar e validar CPF
+    actor Cliente
+    participant G as Traefik local K8s
+    participant A as Auth HTTP local
+    participant DB as PostgreSQL
+    participant API as API filtros e controle web
+    participant U as Criar OS caso de uso
+    participant P as Persistencia JPA e historico JDBC
+    Cliente->>G: POST /api/v1/auth/clientes/token com CPF
+    G->>A: Rate limit agregado 10 req/s burst 20
+    A->>A: Normalizar formato e validar digitos CPF
     alt CPF invalido
-        F-->>C: 400 sem token
+        A-->>Cliente: 400 generico
     else CPF valido
-        F->>B: SELECT cliente_id, status em auth_clientes_v1
-        B-->>F: Resultado
-        alt Inexistente ou INATIVO
-            F-->>C: 401 generico sem token
-        else ATIVO
-            F->>F: Assinar RS256 com kid, ID e role CLIENTE
-            F-->>C: 200 access_token, expires_in 900, cliente_id
+        A->>DB: SELECT cliente_id,status FROM auth_clientes_v1 WHERE cpf=?
+        DB-->>A: Zero ou um cadastro, inativos incluidos
+        alt Cadastro ausente ou INATIVO
+        A-->>Cliente: 401 identico
+    else Dependencia indisponivel
+        A-->>Cliente: 503 generico
+    else Cadastro ATIVO
+        A->>A: Assinar RS256 com chave privada atual
+        A-->>Cliente: JWT cliente TTL 900s e token_type Bearer
         end
     end
-    F-->>O: Metricas, logs e trace sem CPF ou token
-    Note over F,B: Dependencia indisponivel retorna 503; nunca autenticar por fallback
-    C->>G: POST /api/v1/ordens-servico com Bearer JWT
-    G->>A: Corpo atual e contexto W3C da nova requisicao
-    opt Chaves publicas ainda nao presentes no cache valido
-        A->>F: GET /.well-known/jwks.json via URI configurada
-        F-->>A: Somente chaves RSA publicas
+    Note over Cliente: Abertura requer<br/>autenticacao bem-sucedida
+    Cliente->>G: POST /api/v1/ordens-servico com Bearer e dados
+    G->>API: Encaminhar HTTP
+    API->>API: Validar alg, issuer, aud string, role, sub, cliente_id, jti e tempos
+    opt Cache JWKS vencido ou kid desconhecido e refresh permitido
+        API->>A: GET /.well-known/jwks.json em URI fixa
+        A-->>API: Somente chaves publicas RSA
     end
-    A->>A: Validar assinatura, emissor, audience, tempo, perfil e IDs
-    alt Token invalido
-        A-->>C: 401 sem consultar banco
-    else Token valido
-        A->>B: Confirmar cliente ATIVO
-        B-->>A: Identidade e status
-        alt Cliente inexistente ou INATIVO
-            A-->>C: 401; dependencia indisponivel retorna 503
-        else clienteId enviado diferente do token
-            A-->>C: 403 sem criar OS
-        else Cliente autorizado
-            A->>B: Verificar propriedade do veiculo e consultar itens
-            B-->>A: Recursos
-            alt Veiculo inexistente ou de terceiro
-                A-->>C: 404 sem criar OS
-            else Recursos validos
-                A->>B: Transacao de abertura e itens com precos do servidor
-                B-->>A: Commit e ID unico
-                A-->>C: 201 OS RECEBIDA
-                Note over A,B: Preservar AFTER_COMMIT SMTP existente e futura telemetria transacional
-            end
-        end
-    end
-    A-->>O: Metricas, logs e trace sem dados sensiveis
+    API->>API: Verificar assinatura RS256 com cache limitado
+    API->>DB: Buscar cliente por ID e conferir ATIVO novamente
+    API->>API: Conferir clienteId do corpo e propriedade do veiculo
+    Note over API: Token invalido 401<br/>Dependencia 503<br/>Propriedade 403 ou 404
+    API->>U: criarOS(command) em transacao
+    U->>DB: Consultar cliente e veiculo, validar vinculo
+    U->>DB: Consultar catalogos dos itens opcionais
+    U->>U: Abrir RECEBIDA, gerar chave de acompanhamento, snapshots e totais
+    Note over U: Abertura nao baixa estoque<br/>Sem previsao de entrega inicial
+    U->>P: salvar OS e itens
+    P->>DB: INSERT OS, snapshots e intervalo RECEBIDA conhecido
+    DB-->>U: Commit atomico de OS e historico
+    Note over P: Metrica apos commit<br/>Rollback nao conta
+    U-->>Cliente: 201 OS criada
+    Note over U: SMTP opcional<br/>Desabilitado no laboratorio
+    Note over Cliente,API: Login ADMIN e acompanhamento por chave sao fluxos separados

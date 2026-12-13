@@ -1,5 +1,7 @@
 # Arquitetura e contratos da Fase 3
 
+Estado atual: [arquitetura implementada e alvo de nuvem](../../../ARQUITETURA-ATUAL.md). Os trechos de planejamento abaixo preservam contexto original; Auth/JWT, historico, gateway local e observabilidade Kubernetes ja foram implementados. Nuvem, quatro repositorios remotos e CD habilitado continuam pendentes.
+
 Este diretorio preserva os contratos e as decisoes de arquitetura iniciados na etapa 1, a partir de `main c0921ea`. As secoes de nuvem descrevem a arquitetura alvo; nao sao comprovacao de recursos provisionados.
 
 A implementacao local evoluiu desde esse planejamento. O estado atual, as evidencias e as pendencias estao na [matriz de entrega](../../../REQUISITOS-E-ENTREGA.md) e no [README executavel deste componente](../../README.md). Os quatro projetos estao publicados como diretorios de um unico repositorio, conforme a organizacao desta branch.
@@ -30,7 +32,7 @@ Os nomes abaixo identificam os quatro projetos existentes. Sua publicacao como q
 | `oficina-auth` | Function, código CPF/JWT, chaves/JWKS e Terraform/deploy da Function | OpenAPI, versão do contrato JWT, ARN da Function e endereço local |
 | `oficina-infra-kubernetes` | VPC/sub-redes, cluster, entrada/gateway, addons, HPA de referência e infraestrutura de observabilidade | IDs da rede, contexto/endpoint do cluster, endereço do gateway e coletores |
 | `oficina-infra-database` | Banco gerenciado, parâmetros, backups, usuários técnicos e regras de acesso ao banco | Endpoint, nome do banco, referências de credenciais e permissões de leitura da Function |
-| `oficina-api` | Domínio, APIs, migrações do schema, imagem e manifests da aplicação, dashboards/alertas de negócio | Imagem imutável por SHA, pacote versionado de migrações e configuração da instrumentação |
+| `oficina-api` | Dominio, APIs, migrations, manifests/HPA da API e contrato das metricas de negocio | Imagem por SHA, pacote de migrations e instrumentacao; provisionamento dos dashboards/regras pertence a infra Kubernetes |
 
 Infra Kubernetes cria a rede uma única vez; infra Banco consome seus outputs. Function consome rede/endpoint e credencial de leitura, sem criar outro banco. O repositório Banco não lê `../oficina-api/src/...`: o schema é aplicado por um Job do fluxo da aplicação, com pacote de migrações versionado. O banco precisa estar disponível antes desse Job; a Function só é habilitada após o schema compatível.
 
@@ -90,11 +92,11 @@ Os nomes de branches são uma convenção do projeto. O edital exige homologaç�
 
 Usar OpenTelemetry com propagação W3C `traceparent`/`tracestate`; não incluir identidade em baggage. Logs JSON: `timestamp` UTC, `level`, `service`, `environment`, `message`, `trace_id` e `span_id` quando houver span. CPF, tokens, senhas, destinatários e corpos de autenticação não aparecem nos logs, traces ou labels.
 
-Stack local proposta: coletor OpenTelemetry, Prometheus, Grafana, Loki e Tempo, instaláveis somente quando necessários. A nuvem reutiliza o contrato de telemetria e os dashboards, com armazenamento/retenção configurados por ambiente. A Function de emissão e a chamada posterior à API podem ser traces distintos: cada requisição HTTP propaga o contexto recebido; JWT não carrega contexto de trace.
+Stack local implantada: Collector, Prometheus, Grafana, Loki e Tempo no Kubernetes, com Auth/banco/gateway e kubelets instrumentados. Alertmanager/webhook entregam alertas internamente; nao ha canal externo. A configuracao Compose permanece separada. A nuvem ainda e alvo. Emissao de token e chamada posterior a API podem ser traces distintos; JWT nao carrega contexto de trace.
 
 Registrar transições de OS na mesma transação da mudança, usando instantes UTC, status de origem/destino e duração dos intervalos. Reentradas em diagnóstico são intervalos novos; replay idempotente não cria nova transição. OS antigas não recebem tempos fictícios. Dashboards devem indicar a ausência de histórico.
 
-Diagnóstico corresponde ao intervalo em `EM_DIAGNOSTICO`, execução a `EM_EXECUCAO` e finalização ao intervalo `FINALIZADA` até `ENTREGUE`. Para a média por status, somar intervalos fechados daquele status por OS e calcular a média entre as OS com intervalos fechados no recorte. Exibir separadamente intervalos ainda abertos e sua idade, sem tratá-los como concluídos. Detalhar as consultas e o recorte temporal na etapa de métricas.
+Diagnóstico corresponde ao intervalo em `EM_DIAGNOSTICO`, execução a `EM_EXECUCAO` e finalização ao intervalo `FINALIZADA` até `ENTREGUE`. Para a média por status, somar intervalos fechados daquele status por OS e calcular a média entre as OS com intervalos fechados no recorte. Exibir separadamente intervalos ainda abertos e sua idade, sem tratá-los como concluídos. Consultas implementadas com janela UTC de 30 dias, fim no recorte e media por OS/status; ver os guias de métricas.
 
 Volume diário usa criações confirmadas e datas de abertura persistidas, com fronteira diária em `America/Sao_Paulo`; duração por status usa o histórico persistido. Contadores de processo não são a única fonte para histórico diário, pois reinícios e réplicas alteram sua leitura. Latência, erros técnicos e recursos usam telemetria. Recusa de orçamento e CPF inválido não representam, por si, falha técnica de processamento de OS.
 

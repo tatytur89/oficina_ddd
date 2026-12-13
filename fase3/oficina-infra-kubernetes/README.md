@@ -4,13 +4,13 @@ Projeto independente preparado na etapa 2. CI valida Terraform sem credenciais d
 
 ## Responsabilidade
 
-Terraform da VPC/sub-redes, EKS, identidade de rede da Function, IAM do AWS Load Balancer Controller e addons de entrada/metricas. A VPC tem um unico dono: este projeto. Banco e Function recebem outputs explicitos; nao leem caminhos de outro repositorio. HPA/manifests da aplicacao pertencem a oficina-api. Gateway HTTP/VPC Link/ALB interno e observabilidade sao trabalho posterior, com estado de entrada separado da plataforma para evitar ciclos.
+Terraform da VPC/sub-redes, EKS, identidade de rede da Function, IAM do AWS Load Balancer Controller e addons de entrada/metricas. A VPC tem um unico dono: este projeto. Banco e Function recebem outputs explicitos; nao leem caminhos de outro repositorio. HPA/manifests da aplicacao pertencem a oficina-api. Gateway HTTP/VPC Link/ALB interno e observabilidade em nuvem sao trabalho posterior; gateway e observabilidade Kubernetes locais ja foram aplicados, com estado de entrada separado da plataforma para evitar ciclos.
 
 - Local: kind 0.33.0, Kubernetes 1.34.11, Terraform >=1.5, Docker Linux, Windows PowerShell 5.1+, kubectl, Helm provider.
 - Nuvem: AWS provider, EKS/VPC, Helm, AWS CLI e identidade federada nas futuras pipelines.
 - [Diagrama especifico](diagramas/arquitetura.mmd).
 - [Gateway local da etapa 5](local/gateway/README.md): roteamento API/Function em loopback e limite de trafego do login, usando rede Docker externa explicita. Nao representa deploy em nuvem.
-- [Observabilidade local da etapa 7](local/observability/README.md): Prometheus/Grafana/Tempo/Loki/OTel Collector, com painel e alertas versionados, JSON em volume readonly e traces OTLP. CPU/memoria nesta stack sao do processo/JVM local; coleta de recursos Kubernetes e cloud exige validacao propria.
+- [Observabilidade local da etapa 7](local/observability/README.md): Prometheus/Grafana/Tempo/Loki/OTel Collector, com painel e alertas versionados, JSON em volume readonly e traces OTLP. A stack Compose mede processo/JVM; a extensao Kubernetes tambem coleta recursos dos dois kubelets com TLS e metricas/logs/traces dos componentes. Validacao cloud permanece pendente.
 - Swagger/Postman: nao possui API de negocio; consumir o link publicado por oficina-api apos seu deploy.
 
 ## Validar sem provisionar

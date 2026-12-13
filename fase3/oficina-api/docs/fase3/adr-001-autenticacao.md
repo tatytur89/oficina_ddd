@@ -2,9 +2,11 @@
 
 Estado: decisao adotada na implementacao local de CPF/JWT, status e autorizacao. A implantacao serverless e a integracao em nuvem continuam pendentes; consultar a matriz de entrega.
 
-## Contexto
+## Contexto original antes da implementacao
 
-O sistema atual autentica administradores com usuário/senha, JWT HS256 e emissor `oficina-api`. O filtro atual pode autenticar um subject sem usuário encontrado, apenas com autoridades vazias. Emitir outro JWT sem corrigir isso e sem restringir rotas permitiria acesso indevido a recursos.
+O risco de subject administrativo sem usuario descrito neste contexto foi corrigido: o filtro atual exige usuario existente. A ADR preserva a motivacao original. Validacoes de RS256/JWKS, status e ownership estao implementadas localmente; Lambda/gateway AWS permanecem alvo.
+
+No contexto original, o sistema autenticava administradores com usuário/senha, JWT HS256 e emissor `oficina-api`. O filtro anterior podia autenticar um subject sem usuário encontrado, apenas com autoridades vazias. Emitir outro JWT sem corrigir isso e sem restringir rotas permitiria acesso indevido a recursos.
 
 ## Decisão
 

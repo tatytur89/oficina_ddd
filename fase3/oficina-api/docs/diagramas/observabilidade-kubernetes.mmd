@@ -1,0 +1,36 @@
+flowchart TB
+    subgraph FONTES[Laboratorio local implementado]
+        API[API - metricas HTTP JVM e negocio]
+        AUTH[Auth HTTP - metricas e spans SERVER e DB CLIENT]
+        GW[Traefik - metricas e traces]
+        NODES[Dois kubelets - CPU e memoria de nodes pods containers]
+        PG[(PostgreSQL - estatisticas operacionais)]
+        LOGS[Arquivos JSON API e Auth - sidecars]
+    end
+    subgraph OBS[Namespace oficina-observability-fase3]
+        PROM[Prometheus - coleta e cinco regras]
+        COL[OpenTelemetry Collector]
+        LOKI[Loki - logs API e Auth]
+        TEMPO[Tempo - traces]
+        GRAF[Grafana - 18 paineis API, 8 recursos, 12 componentes]
+        AM[Alertmanager - firing e resolved]
+        HOOK[Webhook privado - eventos limitados e sanitizados]
+    end
+    API -->|scrape privado| PROM
+    AUTH -->|scrape privado| PROM
+    GW -->|scrape privado| PROM
+    NODES -->|scrape TLS autenticado e RBAC minimo| PROM
+    PG -->|leitor operacional sem tabelas de negocio| COL
+    COL -->|exporter de estatisticas PostgreSQL| PROM
+    LOGS -->|OTLP| COL
+    API -->|OTLP traces| COL
+    AUTH -->|OTLP traces| COL
+    GW -->|OTLP traces| COL
+    COL --> LOKI
+    COL --> TEMPO
+    PROM --> GRAF
+    LOKI --> GRAF
+    TEMPO --> GRAF
+    PROM --> AM --> HOOK
+    GW --- LIMIT[Logs gateway somente stdout - sem span SERVER nativo do PostgreSQL]
+    HOOK --- LOCAL[Sem notificacao externa - armazenamento efemero]

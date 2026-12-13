@@ -1,49 +1,44 @@
 flowchart TB
     user[Cliente ou administrador]
-    subgraph local[Laboratorio local - alvo]
-        traefik[Traefik no kind]
-        functionLocal[Function com adaptador HTTP local]
-        apiLocal[Aplicacao Hexagonal no kind]
-        pgLocal[(PostgreSQL local)]
-        traefik -->|CPF ou JWKS| functionLocal
-        traefik -->|API com JWT ou login admin| apiLocal
-        functionLocal -->|SELECT auth_clientes_v1| pgLocal
-        apiLocal --> pgLocal
+    subgraph local[Implementado - laboratorio Kubernetes isolado]
+        traefik[Traefik - loopback 8091]
+        auth[Auth HTTP - CPF JWT RS256 e JWKS]
+        api[API Hexagonal - autorizacao e OS]
+        pg[(PostgreSQL 16 - schema V001 a V004)]
+        traefik -->|token e JWKS| auth
+        traefik -->|negocio| api
+        auth -->|SELECT auth_clientes_v1| pg
+        api -->|JDBC e transacoes| pg
+        api -->|HTTP JWKS interno fixo| auth
+        prom[Prometheus - scrape direto API Auth gateway kubelets]
+        col[Collector - logs traces e estatisticas PostgreSQL]
+        backend[Loki e Tempo]
+        graf[Grafana - 18 API, 8 recursos, 12 componentes]
+        alert[Alertmanager e webhook privado]
+        api --> prom
+        auth --> prom
+        traefik --> prom
+        api --> col
+        auth --> col
+        traefik -->|traces, logs somente stdout| col
+        pg -->|estatisticas operacionais| col
+        col -->|exporter PostgreSQL| prom
+        col --> backend
+        prom --> graf
+        backend --> graf
+        prom --> alert
     end
-    subgraph cloud[AWS - homologacao e producao isoladas - alvo]
-        gateway[API Gateway HTTP - infra Kubernetes / entrada]
-        lambda[Lambda - projeto auth]
-        link[VPC Link e ALB interno]
-        eks[EKS com HPA - plataforma]
-        api[Aplicacao Hexagonal - projeto API]
-        rds[(RDS PostgreSQL - infra Banco)]
-        gateway -->|CPF ou JWKS| lambda
-        gateway -->|Rotas da aplicacao| link --> eks --> api
-        lambda -->|Rede privada e SELECT restrito| rds
-        api -->|Usuario da aplicacao| rds
-        api -->|Validacao RS256 com JWKS configurado| lambda
+    subgraph cloud[ALVO AWS - homologacao e producao separadas]
+        gateway[API Gateway HTTP]
+        lambda[Auth Lambda - deploy ainda pendente]
+        link[VPC Link e ALB interno - pendentes]
+        eks[API no EKS - nao provisionado]
+        rds[(RDS privado - nao provisionado)]
+        gateway -->|token e JWKS| lambda
+        gateway --> link --> eks
+        lambda -->|leitor restrito| rds
+        eks --> rds
+        eks -->|HTTP JWKS via URI configurada| gateway
     end
     user --> traefik
-    user --> gateway
-    apiLocal -->|AFTER_COMMIT| smtp[SMTP existente]
-    api -->|AFTER_COMMIT| smtp
-    subgraph observability[Observabilidade - configuracao por ambiente]
-        otel[OpenTelemetry Collector]
-        metrics[Prometheus / metricas]
-        logs[Loki / logs JSON]
-        traces[Tempo / traces]
-        grafana[Grafana / dashboards e alertas]
-        otel --> metrics
-        otel --> logs
-        otel --> traces
-        metrics --> grafana
-        logs --> grafana
-        traces --> grafana
-    end
-    functionLocal -. Telemetria .-> otel
-    apiLocal -. Telemetria .-> otel
-    lambda -. Telemetria .-> otel
-    api -. Telemetria .-> otel
-    eks -. CPU memoria disponibilidade .-> otel
-    traefik -. Latencia e erros .-> otel
-    gateway -. Latencia e erros .-> otel
+    user -. ambiente futuro .-> gateway

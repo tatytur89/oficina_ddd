@@ -3,6 +3,8 @@ flowchart LR
         cluster[local/cluster: kind e kubeconfig proprio]
         addons[local/addons: Traefik e metrics-server]
         cluster --> addons
+        obs[Observabilidade Kubernetes aplicada - metricas logs traces alertas internos]
+        cluster --> obs
     end
     subgraph AWS_planejado
         platform[cloud/platform: VPC e EKS]
