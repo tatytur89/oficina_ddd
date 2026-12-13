@@ -1,6 +1,6 @@
 # Arquitetura implementada e alvo de nuvem
 
-O sistema conserva um servico de negocio Hexagonal/Clean Architecture e uma Auth independente. Os quatro projetos estao no repositorio original, branch `isac`; a entrega em quatro repositorios remotos continua pendente.
+O sistema conserva um servico de negocio Hexagonal/Clean Architecture e uma Auth independente. Os quatro projetos estao publicados em repositorios publicos independentes na conta isac-C-S, com main protegida por PR/CI. A branch isac do original preserva a referencia integrada; ver REPOSITORIOS-FASE3.md.
 
 ## Implementacao local comprovada
 

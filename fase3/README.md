@@ -4,7 +4,7 @@
 
 Consulte a [matriz de requisitos, evidencias e pendencias](REQUISITOS-E-ENTREGA.md) e os [diagramas atuais e de arquitetura alvo](oficina-api/docs/diagramas/README.md).
 
-Os fontes atuais estao organizados em quatro projetos independentes, publicados juntos na branch `isac` do repositorio original. Os arquivos da raiz do repositorio conservam a Fase 2. Esta organizacao em diretorios ainda nao substitui a entrega dos quatro repositorios remotos exigida na Fase 3.
+Os quatro projetos possuem [repositorios publicos independentes](REPOSITORIOS-FASE3.md) em isac-C-S, publicados por PR e com main protegida. Esta branch isac conserva a visao integrada; os arquivos da raiz preservam a Fase 2. Convites de colaboracao para soat-architecture foram enviados e aguardam aceite.
 
 | Projeto | Responsabilidade | Instrucoes |
 |---|---|---|
@@ -78,3 +78,7 @@ Fontes Terraform da [Auth Lambda](oficina-auth/cloud/function/README.md) e [HTTP
 ## Pipelines dos demais componentes
 
 [CD Terraform AWS](CD-TERRAFORM-AWS.md) preparado para plataforma, addons, banco, Auth, entrada e identidade de entrega. Os workflows independentes possuem gatilhos dev/main; o original isac permite dispatch por stack, apos CI. Nenhuma role/flag foi ativada ou infraestrutura provisionada.
+
+## Organizacao Git publicada
+
+[Links e comprovacao das protecoes](REPOSITORIOS-FASE3.md): quatro repositorios publicos, main protegida por PR/CI e branches dev criadas. Checks de publicacao aprovados. Convites soat-architecture pendentes de aceite; nenhum deploy AWS foi ativado.
