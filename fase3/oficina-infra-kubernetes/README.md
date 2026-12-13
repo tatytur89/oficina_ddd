@@ -71,3 +71,7 @@ CI/CD local opt-in: [configuracao e limites](docs/cd-local.md).
 ## Identidade de entrega AWS preparada
 
 [cloud/delivery](cloud/delivery/README.md) define ECR imutavel, role GitHub OIDC com subject exato e acesso EKS a um namespace por ambiente. O [workflow AWS da API](../ATIVAR-CD-AWS.md) e opt-in e nao aplica Terraform. Oito planos mock aprovados; bootstrap/provisionamento e teste real continuam pendentes.
+
+## CD Terraform cloud preparado
+
+[Contrato de ativacao](docs/cloud-terraform-cd.md): workflow independente, OIDC por stack/ambiente, backend S3 protegido e apply do plano salvo com bloqueio de exclusoes/substituicoes. Auth usa apenas seu release testado do mesmo SHA. Acesso, roles, estado inicial e execucao reais continuam pendentes.

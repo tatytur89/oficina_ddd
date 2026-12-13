@@ -6,6 +6,10 @@ on:
   push:
     branches: [dev, main]
   workflow_dispatch:
+    inputs:
+      bootstrap_state:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,6 +78,24 @@ jobs:
           path: target/surefire-reports/*.xml
           if-no-files-found: ignore
           retention-days: 7
+
+  cloud-delivery:
+    needs: [verify, cloud-static]
+    if: >-
+      vars.AWS_TERRAFORM_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cloud-terraform.yml
+    with:
+      component: oficina-auth
+      source_directory: '.'
+      stack: auth
+      environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+      bootstrap_state: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap_state || false }}
+      auth_release_artifact: auth-release-${{ github.sha }}
 
   local-delivery:
     name: Deliver tested Auth release to local Kubernetes

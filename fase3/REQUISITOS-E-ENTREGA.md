@@ -87,3 +87,7 @@ Gates desta preparacao: 20 cenarios Terraform com AWS mockado e command=plan (oi
 ## Deploy API cloud preparado
 
 [Guia operacional](ATIVAR-CD-AWS.md) e raiz Terraform cloud/delivery implementados para ECR/OIDC/EKS com escopo por namespace. API possui renderizacao cloud, migrations imutaveis por SHA e pipeline opt-in com smoke do commit. 32 testes Python e oito planos Terraform mock aprovados; fmt/validate/actionlint passaram. Nenhuma role, environment, runner ou recurso AWS foi criado por esta etapa. O requisito de CD cloud continua parcial ate execucao real e orquestracao de infraestrutura/banco/Auth; ambientes homologacao/producao precisam ser provisionados e validados.
+
+## Automacao Terraform dos componentes preparada
+
+[Fluxos e bootstrap](CD-TERRAFORM-AWS.md): CI/CD independente preparado para infra Kubernetes/Banco/Auth, mais job cloud da API no projeto independente. No original, dispatch por stack apos CI. Planos destrutivos/import/moves e bootstrap sobre state historico sao recusados; Auth vincula/revalida o JAR CI por SHA. A comprovacao de CD permanece parcial: faltam configurar contas/roles/runners/environments, provisionar e executar os fluxos reais. Quatro diretorios ainda nao substituem quatro repositorios remotos.

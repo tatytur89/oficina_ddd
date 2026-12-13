@@ -74,3 +74,7 @@ Fontes Terraform da [Auth Lambda](oficina-auth/cloud/function/README.md) e [HTTP
 ## API cloud e OIDC preparados
 
 [Guia de ativacao AWS](ATIVAR-CD-AWS.md): manifests cloud isolados, migracoes por pacote validado, ECR por digest e entrega EKS via credenciais OIDC temporarias. A raiz cloud/delivery prepara role/registro/acesso restritos; nao foi aplicada. Workflow opt-in na isac, com ambiente dev/prod e runner Linux privado. Gates locais: 32 testes Python e oito planos Terraform mock aprovados. Nenhum CD AWS executado; bootstrap e provisao reais permanecem pendentes.
+
+## Pipelines dos demais componentes
+
+[CD Terraform AWS](CD-TERRAFORM-AWS.md) preparado para plataforma, addons, banco, Auth, entrada e identidade de entrega. Os workflows independentes possuem gatilhos dev/main; o original isac permite dispatch por stack, apos CI. Nenhuma role/flag foi ativada ou infraestrutura provisionada.

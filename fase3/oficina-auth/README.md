@@ -97,3 +97,7 @@ Nao versionar .generated, .env reais, privadas, credenciais ou tokens. A Functio
 ## Auth Lambda preparada em Terraform
 
 [cloud/function](cloud/function/README.md) define Java 21, rede privada aprovada, IAM restrito, versao publicada e alias live. O runtime carrega chaves/credencial de Secrets Manager em memoria, com cache limitado, issuer por ambiente e JDBC verify-full; nenhum valor de segredo vai para Terraform/env. Suite Java atual: 69 testes aprovados. Esta preparacao nao comprova deploy AWS ou smoke remoto.
+
+## CD Terraform cloud preparado
+
+[Contrato de ativacao](docs/cloud-terraform-cd.md): workflow independente, OIDC por stack/ambiente, backend S3 protegido e apply do plano salvo com bloqueio de exclusoes/substituicoes. Auth usa apenas seu release testado do mesmo SHA. Acesso, roles, estado inicial e execucao reais continuam pendentes.

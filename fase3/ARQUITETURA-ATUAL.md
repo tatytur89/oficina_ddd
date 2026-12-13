@@ -27,7 +27,7 @@ Ordem local: plataforma -> banco -> migrations API -> permissoes SQL -> Auth -> 
 
 AWS alvo: API Gateway HTTP integra Lambda para token/JWKS e VPC Link/ALB interno para API no EKS. A API busca JWKS pelo endpoint HTTP configurado do gateway, sem invocacao direta da Lambda. RDS e Lambda usam a rede fornecida pela plataforma. Homologacao e producao precisam de recursos, chaves, configuracao e estados separados.
 
-Fontes Terraform de plataforma/addons/RDS existem, mas nao comprovam provisionamento. Raizes Terraform da Auth Lambda e entrada HTTP/VPC Link/ALB interno foram implementadas com validacao offline e AWS simulada. A Auth busca segredo em runtime, sem valor no Terraform. Overlay da API e workflow OIDC/ECR/migrations/EKS preparados e validados offline; ainda falta provisionar/aplicar IAM e bootstrap reais, executar a entrega, ampliar CD aos demais componentes e validar observabilidade/smoke remoto. Nao ha recursos AWS provisionados por esta etapa.
+Fontes Terraform de plataforma/addons/RDS existem, mas nao comprovam provisionamento. Raizes Terraform da Auth Lambda e entrada HTTP/VPC Link/ALB interno foram implementadas com validacao offline e AWS simulada. A Auth busca segredo em runtime, sem valor no Terraform. Overlay da API e workflow OIDC/ECR/migrations/EKS preparados e validados offline; ainda falta provisionar/aplicar IAM e bootstrap reais, executar a entrega, executar os pipelines preparados dos demais componentes e validar observabilidade/smoke remoto. Nao ha recursos AWS provisionados por esta etapa.
 
 O [CI do commit 6c4e956](https://github.com/tatytur89/oficina_ddd/actions/runs/49052297855) passou nos quatro componentes. CD local e opt-in: owner precisa registrar runner confiavel, configurar entradas privadas e habilitar `LOCAL_CD_ENABLED`. CI aprovado com CD ignorado nao comprova entrega automatica. Protecoes, quatro repositorios, acesso da avaliacao e material final continuam externos a esta revisao.
 
@@ -41,3 +41,5 @@ O [CI do commit 6c4e956](https://github.com/tatytur89/oficina_ddd/actions/runs/4
 RFC/ADR registram motivacao e decisoes; trechos de contexto original nao descrevem falhas atuais. O ER foi confrontado com V001 a V004 e mapeamentos JPA; nenhuma migration ou funcionalidade foi alterada nesta revisao. Nao houve nova leitura do edital PDF.
 
 O [CD AWS da API](ATIVAR-CD-AWS.md) depende da flag AWS_CD_ENABLED, environments protegidos e runner com acesso ao EKS. O job valida o pacote do mesmo run/SHA antes de obter credenciais, migra antes do rollout e confirma o commit pelo gateway. Terraform nao e aplicado por essa role.
+
+Os [pipelines Terraform](CD-TERRAFORM-AWS.md) agora estao preparados nos projetos de infraestrutura e Auth, com plano salvo e estado protegido por root/ambiente. Os quatro projetos possuem caminhos de CD cloud independentes; nenhuma execucao AWS foi comprovada nesta preparacao.

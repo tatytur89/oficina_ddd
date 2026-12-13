@@ -4,6 +4,14 @@ on:
   push:
     branches: [dev, main]
   workflow_dispatch:
+    inputs:
+      cloud_stack:
+        type: choice
+        default: all
+        options: [all, platform, addons, entry, delivery]
+      bootstrap_state:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -62,6 +70,94 @@ jobs:
       - name: Test OIDC delivery contracts with mocked AWS
         if: matrix.root == 'cloud/delivery'
         run: terraform -chdir=cloud/delivery test -no-color
+  cloud-platform:
+    needs: [validate, gateway-static, observability-static]
+    if: >-
+      always() && needs.validate.result == 'success' &&
+      needs.gateway-static.result == 'success' && needs.observability-static.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      vars.AWS_TERRAFORM_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+      (!inputs.bootstrap_state || inputs.cloud_stack != 'all') &&
+      (github.event_name != 'workflow_dispatch' || inputs.cloud_stack == 'all' || inputs.cloud_stack == 'platform')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cloud-terraform.yml
+    with:
+      component: oficina-infra-kubernetes
+      source_directory: '.'
+      stack: platform
+      environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+      bootstrap_state: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap_state || false }}
+
+  cloud-addons:
+    needs: [validate, gateway-static, observability-static, cloud-platform]
+    if: >-
+      always() && needs.validate.result == 'success' &&
+      needs.gateway-static.result == 'success' && needs.observability-static.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      vars.AWS_TERRAFORM_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+      (!inputs.bootstrap_state || inputs.cloud_stack != 'all') &&
+      (github.event_name != 'workflow_dispatch' || inputs.cloud_stack == 'all' || inputs.cloud_stack == 'addons')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cloud-terraform.yml
+    with:
+      component: oficina-infra-kubernetes
+      source_directory: '.'
+      stack: addons
+      environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+      bootstrap_state: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap_state || false }}
+
+  cloud-delivery:
+    needs: [validate, gateway-static, observability-static, cloud-platform, cloud-addons]
+    if: >-
+      always() && needs.validate.result == 'success' &&
+      needs.gateway-static.result == 'success' && needs.observability-static.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      vars.AWS_TERRAFORM_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+      (!inputs.bootstrap_state || inputs.cloud_stack != 'all') &&
+      (github.event_name != 'workflow_dispatch' || inputs.cloud_stack == 'all' || inputs.cloud_stack == 'delivery')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cloud-terraform.yml
+    with:
+      component: oficina-infra-kubernetes
+      source_directory: '.'
+      stack: delivery
+      environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+      bootstrap_state: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap_state || false }}
+
+  cloud-entry:
+    needs: [validate, gateway-static, observability-static, cloud-platform, cloud-addons, cloud-delivery]
+    if: >-
+      always() && needs.validate.result == 'success' &&
+      needs.gateway-static.result == 'success' && needs.observability-static.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      vars.AWS_TERRAFORM_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+      (!inputs.bootstrap_state || inputs.cloud_stack != 'all') &&
+      (github.event_name != 'workflow_dispatch' || inputs.cloud_stack == 'all' || inputs.cloud_stack == 'entry')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cloud-terraform.yml
+    with:
+      component: oficina-infra-kubernetes
+      source_directory: '.'
+      stack: entry
+      environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+      bootstrap_state: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap_state || false }}
+
   deploy-local:
     needs: [validate, gateway-static, observability-static]
     if: >-

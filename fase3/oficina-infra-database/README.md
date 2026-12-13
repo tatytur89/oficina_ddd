@@ -51,3 +51,7 @@ A senha mestra e gerenciada pelo RDS/Secrets Manager; outputs publicam somente s
 Destroy local preserva PVC mas destruir namespace/cluster perde os dados; backup continua necessario. RDS tem protecao contra exclusao e snapshot final por padrao; recursos e snapshots podem gerar custo. Nenhum link de deploy ativo e anunciado sem evidencia.
 
 CI/CD local opt-in: [configuracao e limites](docs/cd-local.md).
+
+## CD Terraform cloud preparado
+
+[Contrato de ativacao](docs/cloud-terraform-cd.md): workflow independente, OIDC por stack/ambiente, backend S3 protegido e apply do plano salvo com bloqueio de exclusoes/substituicoes. Auth usa apenas seu release testado do mesmo SHA. Acesso, roles, estado inicial e execucao reais continuam pendentes.

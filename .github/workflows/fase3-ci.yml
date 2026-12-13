@@ -16,6 +16,16 @@ on:
         required: true
         default: none
         options: [none, dev, prod]
+      cloud_stack:
+        description: 'Optional Terraform stack; requires separate owner bootstrap and environment role'
+        type: choice
+        required: true
+        default: none
+        options: [none, platform, addons, database, auth, entry, delivery]
+      terraform_bootstrap:
+        description: 'First state only; refuses keys with current or historical state'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -195,6 +205,7 @@ jobs:
     if: >-
       needs.validate.result == 'success' && vars.AWS_CD_ENABLED == 'true' &&
       github.ref == 'refs/heads/isac' &&
+      (github.event_name == 'push' || inputs.cloud_stack == 'none') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' &&
         (inputs.cloud_environment == 'dev' || inputs.cloud_environment == 'prod')))
@@ -284,10 +295,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  deploy-cloud-terraform:
+    needs: validate
+    if: >-
+      needs.validate.result == 'success' && vars.AWS_TERRAFORM_CD_ENABLED == 'true' &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/isac' &&
+      inputs.cloud_stack != 'none' && (inputs.cloud_environment == 'dev' || inputs.cloud_environment == 'prod')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cloud-terraform.yml
+    with:
+      component: ${{ inputs.cloud_stack == 'auth' && 'oficina-auth' || inputs.cloud_stack == 'database' && 'oficina-infra-database' || 'oficina-infra-kubernetes' }}
+      source_directory: ${{ inputs.cloud_stack == 'auth' && 'fase3/oficina-auth' || inputs.cloud_stack == 'database' && 'fase3/oficina-infra-database' || 'fase3/oficina-infra-kubernetes' }}
+      stack: ${{ inputs.cloud_stack }}
+      environment: ${{ inputs.cloud_environment }}
+      bootstrap_state: ${{ inputs.terraform_bootstrap }}
+      auth_release_artifact: phase3-oficina-auth-release-${{ github.sha }}
+
   deploy-local:
     name: Deliver the four validated components to owned local Kubernetes
     needs: validate
-    if: ${{ needs.validate.result == 'success' && vars.LOCAL_CD_ENABLED == 'true' && github.ref == 'refs/heads/isac' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ needs.validate.result == 'success' && vars.LOCAL_CD_ENABLED == 'true' && github.ref == 'refs/heads/isac' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.cloud_stack == 'none')) }}
     runs-on: [self-hosted, Windows, X64, oficina-fase3]
     timeout-minutes: 45
     concurrency:

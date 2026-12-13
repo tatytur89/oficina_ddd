@@ -1,0 +1,124 @@
+name: Guarded cloud Terraform delivery
+on:
+  workflow_call:
+    inputs:
+      component:
+        required: true
+        type: string
+      source_directory:
+        required: true
+        type: string
+      stack:
+        required: true
+        type: string
+      environment:
+        required: true
+        type: string
+      bootstrap_state:
+        default: false
+        type: boolean
+      auth_release_artifact:
+        default: ''
+        type: string
+permissions:
+  contents: read
+jobs:
+  terraform:
+    if: >-
+      vars.AWS_TERRAFORM_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/isac' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+      (!inputs.bootstrap_state || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64, oficina-cloud]
+    timeout-minutes: 90
+    environment: ${{ format('oficina-terraform-{0}-{1}', inputs.stack, inputs.environment) }}
+    concurrency:
+      group: cloud-terraform-${{ inputs.component }}-${{ inputs.stack }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.source_directory }}
+    env:
+      TF_IN_AUTOMATION: 'true'
+      TF_INPUT: 'false'
+      AWS_EC2_METADATA_DISABLED: 'true'
+      AWS_PAGER: ''
+      AWS_CLI_AUTO_PROMPT: 'off'
+      STACK: ${{ inputs.stack }}
+      COMPONENT: ${{ inputs.component }}
+      CLOUD_ENV: ${{ inputs.environment }}
+      CLOUD_CONFIG_JSON: ${{ vars.CLOUD_TERRAFORM_CONFIG }}
+      CONFIGURED_ROLE: ${{ vars.AWS_ROLE_ARN }}
+      CONFIGURED_ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+      CONFIGURED_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download the Auth release validated in this same run
+        if: inputs.stack == 'auth'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ inputs.auth_release_artifact }}
+          path: ${{ runner.temp }}/terraform-auth-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Validate root, role and environment offline before requesting AWS credentials
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from deploy_cloud_terraform import ROOT, unique, validate_config
+          try:
+              raw = os.environ['CLOUD_CONFIG_JSON']
+              assert len(raw.encode()) <= 32768
+              config = json.loads(raw, object_pairs_hook=unique)
+              assert ROOT.name == os.environ['COMPONENT']
+              validate_config(config, ROOT.name, os.environ['STACK'], os.environ['CLOUD_ENV'])
+              assert config['role_arn'] == os.environ['CONFIGURED_ROLE']
+              assert config['aws_account_id'] == os.environ['CONFIGURED_ACCOUNT']
+              assert config['aws_region'] == os.environ['CONFIGURED_REGION']
+              path = Path(os.environ['RUNNER_TEMP']) / ('tf-' + os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT'] + '.json')
+              path.write_text(json.dumps(config), encoding='utf-8')
+              if os.environ['STACK'] == 'auth':
+                  from package_cloud_function import package_inputs
+                  package_inputs(Path(os.environ['RUNNER_TEMP']) / ('terraform-auth-' + os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']), os.environ['GITHUB_SHA'])
+          except Exception:
+              raise SystemExit('Terraform cloud inputs/release refused; private input was omitted.')
+          PY
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+          role-session-name: tf-${{ github.run_id }}-${{ github.run_attempt }}
+          role-duration-seconds: 7200
+          unset-current-credentials: true
+          use-existing-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+      - name: Plan, reject destructive changes, and apply the same saved plan
+        env:
+          BOOTSTRAP_STATE: ${{ inputs.bootstrap_state }}
+        run: |
+          args=(--config "${RUNNER_TEMP}/tf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json" --expected-commit "$GITHUB_SHA" --stack "$STACK" --environment "$CLOUD_ENV" --apply)
+          if [ "$BOOTSTRAP_STATE" = 'true' ]; then args+=(--bootstrap-state); fi
+          if [ "$STACK" = 'auth' ]; then args+=(--auth-release-dir "${RUNNER_TEMP}/terraform-auth-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"); fi
+          python scripts/deploy_cloud_terraform.py "${args[@]}"
+      - name: Publish only sanitized action counts and provenance
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cloud-terraform-${{ inputs.component }}-${{ inputs.stack }}-${{ inputs.environment }}-${{ github.sha }}
+          path: ${{ inputs.source_directory }}/target/cloud-terraform-${{ inputs.stack }}-summary.json
+          if-no-files-found: ignore
+          retention-days: 7

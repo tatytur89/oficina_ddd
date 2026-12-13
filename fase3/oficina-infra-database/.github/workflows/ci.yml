@@ -4,6 +4,10 @@ on:
   push:
     branches: [dev, main]
   workflow_dispatch:
+    inputs:
+      bootstrap_state:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -32,6 +36,23 @@ jobs:
         run: terraform -chdir=${{ matrix.root }} init -backend=false -input=false
       - name: Validate configuration
         run: terraform -chdir=${{ matrix.root }} validate -no-color
+  deploy-cloud:
+    needs: [validate, monitor-validation]
+    if: >-
+      vars.AWS_TERRAFORM_CD_ENABLED == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cloud-terraform.yml
+    with:
+      component: oficina-infra-database
+      source_directory: '.'
+      stack: database
+      environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+      bootstrap_state: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap_state || false }}
+
   deploy-local:
     needs: [validate, monitor-validation]
     if: >-

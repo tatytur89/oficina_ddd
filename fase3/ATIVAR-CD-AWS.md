@@ -45,7 +45,7 @@ Somente depois dos prerequisitos validados, o owner pode configurar a variavel d
 - Workflow dispatch em `isac`, `cloud_environment=prod`: entrega prod apos CI e regras de aprovacao do Environment. Conferir previamente a homologacao do mesmo commit.
 - Dispatch `none`, PRs ou outras branches: nao entregam na nuvem.
 
-O job precisa do sucesso de toda a matriz. Baixa o artefato API do **mesmo run/SHA**, sem rebuild no runner de deploy. Sem flags/runner/conta configurados o job fica ignorado ou aguardando runner, o que nao comprova CD executado. Os workflows internos dos projetos mantem CI independente; a orquestracao AWS desta etapa pertence ao workflow raiz do repositorio original.
+O job precisa do sucesso de toda a matriz. Baixa o artefato API do **mesmo run/SHA**, sem rebuild no runner de deploy. Sem flags/runner/conta configurados o job fica ignorado ou aguardando runner, o que nao comprova CD executado. Os workflows internos dos projetos incluem CI/CD independente; no repositorio original, o workflow raiz orquestra as entregas.
 
 ## Ordem e verificacoes do deploy
 
@@ -61,6 +61,8 @@ O relatorio `oficina-api/target/cloud-api-rollout.json` contem somente commit, a
 
 32 testes Python aprovados para renderizacao, isolamento, checksums, falhas de migracao, reutilizacao segura e fluxo de deploy simulado. Oito planos Terraform com AWS mockado aprovados, alem de fmt/validate e actionlint. Nao houve chamadas de deploy AWS. Estes checks nao comprovam trust OIDC aplicada, rede/TLS reais, imagem puxada pelo EKS ou cold start Lambda.
 
-Ainda falta executar o bootstrap/provisionamento e a entrega real, automatizar os applies cloud da plataforma/banco/Auth/entrada quando houver conta autorizada, validar observabilidade cloud e os fluxos autenticados/carga em homologacao/producao. A API entregue por este job nao implanta os outros tres componentes automaticamente.
+Ainda falta executar o bootstrap/provisionamento e a entrega real, executar os applies cloud ja preparados da plataforma/banco/Auth/entrada quando houver conta autorizada, validar observabilidade cloud e os fluxos autenticados/carga em homologacao/producao. A API entregue por este job nao implanta os outros tres componentes automaticamente.
 
 Referencias: [OIDC AWS no GitHub](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws), [configuracao da acao OIDC](https://github.com/aws-actions/configure-aws-credentials), [push de plataforma especifica Docker](https://docs.docker.com/reference/cli/docker/image/push/).
+
+Os workflows independentes dos quatro projetos agora incluem CD cloud. No original, o workflow raiz continua orquestrando entregas; em quatro repos remotos, configurar trust/flags e coordenar contratos por ambiente. [Guia dos applies Terraform](CD-TERRAFORM-AWS.md).
