@@ -80,7 +80,7 @@ O gateway nao publica `/actuator`, dashboard ou Docker socket. HTTP e apenas loo
 
 Variaveis: JDBC_DATABASE_URL, DB_USERNAME, DB_PASSWORD **ou** DB_PASSWORD_FILE, AUTH_PRIVATE_KEY_FILE (PKCS8 PEM/DER), AUTH_PUBLIC_KEY_FILE (X509 PEM/DER), AUTH_KID e AUTH_ISSUER. Nao fornecer ambas as formas de senha. Emissor permitido: urn:oficina:auth:local, urn:oficina:auth:homologacao ou urn:oficina:auth:producao. Cada ambiente possui chaves e credenciais separadas.
 
-O par deve corresponder e ter pelo menos 2048 bits. A privada e carregada de arquivo de runtime, nunca gerada no startup. Em nuvem, preparar o arquivo por bootstrap de segredo confiavel; IAM/Secrets Manager e CD serao implementados na etapa cloud. JDBC usa consulta parametrizada e timeouts de conexao/socket/query de cinco segundos, sem pool. Configurar concorrencia e timeout da Lambda na implantacao real.
+O par deve corresponder e ter pelo menos 2048 bits. A privada e carregada de arquivo de runtime, nunca gerada no startup. Em nuvem, preparar o arquivo por bootstrap de segredo confiavel; O adaptador Lambda agora aceita AUTH_SECRET_ARN para bootstrap Secrets Manager em memoria; ver [Terraform e runtime cloud](cloud/function/README.md). HTTP local continua usando arquivos/env. Provisionamento e CD cloud continuam pendentes. JDBC usa consulta parametrizada e timeouts de conexao/socket/query de cinco segundos, sem pool. Configurar concorrencia e timeout da Lambda na implantacao real.
 
 AUTH_ADDITIONAL_JWKS_FILE opcional: JSON `{"keys":[...]}` com ate quatro chaves adicionais estritamente publicas, com kids unicos. JWKS publica atual/adicionais; somente a privada atual assina. Rejeita campos privados/extras, RSA curta, algoritmo incorreto e kids repetidos. Para rotacao: publicar nova publica antes de assinar com ela, aguardar cache de cinco minutos e manter publica antiga por pelo menos 15 minutos + 30 segundos apos ultima emissao antiga. Alterar configuracoes exige reinicio/redeploy; nao ha rotacao automatica pelo script local.
 
@@ -93,3 +93,7 @@ Os testes locais verificam o envelope e o nucleo. Validacao real de IAM, rede pr
 ## Dados e telemetria
 
 Nao versionar .generated, .env reais, privadas, credenciais ou tokens. A Function nao registra corpos, CPF, JWT, senhas ou excecoes SQL; startup local registra apenas evento fixo. CPF sozinho identifica, mas nao prova posse do documento: esse e o fluxo academico definido na ADR. A Auth HTTP possui metricas privadas, logs JSON e spans reais SERVER/DB CLIENT: ver [observabilidade](docs/observabilidade.md). O adaptador Lambda nao inicia esses listeners locais; instrumentacao e deploy cloud continuam pendentes.
+
+## Auth Lambda preparada em Terraform
+
+[cloud/function](cloud/function/README.md) define Java 21, rede privada aprovada, IAM restrito, versao publicada e alias live. O runtime carrega chaves/credencial de Secrets Manager em memoria, com cache limitado, issuer por ambiente e JDBC verify-full; nenhum valor de segredo vai para Terraform/env. Suite Java atual: 69 testes aprovados. Esta preparacao nao comprova deploy AWS ou smoke remoto.

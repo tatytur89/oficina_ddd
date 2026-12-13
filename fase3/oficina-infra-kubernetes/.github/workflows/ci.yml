@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        root: ["local/cluster", "local/addons", "cloud/platform", "cloud/addons"]
+        root: ["local/cluster", "local/addons", "cloud/platform", "cloud/addons", "cloud/entry"]
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
@@ -56,6 +56,9 @@ jobs:
         run: terraform -chdir=${{ matrix.root }} init -backend=false -input=false
       - name: Validate configuration
         run: terraform -chdir=${{ matrix.root }} validate -no-color
+      - name: Test entry contracts with mocked AWS
+        if: matrix.root == 'cloud/entry'
+        run: terraform -chdir=cloud/entry test -no-color
   deploy-local:
     needs: [validate, gateway-static, observability-static]
     if: >-

@@ -51,6 +51,7 @@ jobs:
       - name: Check Python syntax and JSON manifests
         run: |
           python -m compileall -q scripts
+          python -m unittest discover -s scripts/tests -p 'test_render_cloud_binding.py'
           python -c "import json,pathlib; [json.loads(p.read_text()) for p in pathlib.Path('k8s/fase3').glob('*.yaml') if p.name != 'kustomization.yaml']"
       - uses: azure/setup-kubectl@v4
         with:

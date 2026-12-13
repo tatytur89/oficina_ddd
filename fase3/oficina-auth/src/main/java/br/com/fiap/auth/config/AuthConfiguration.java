@@ -72,6 +72,26 @@ public final class AuthConfiguration {
         return value;
     }
 
+    /** Cloud-only in-memory bootstrap. No private material is written to /tmp or environment. */
+    public static Components fromRuntimeSecret(Map<String, String> secret, Clock clock) {
+        try {
+            KeyFactory factory = KeyFactory.getInstance("RSA");
+            var publicKey = (RSAPublicKey) factory.generatePublic(new X509EncodedKeySpec(
+                    decodeKeyBytes(required(secret, "AUTH_PUBLIC_KEY_PEM").getBytes(StandardCharsets.US_ASCII), "PUBLIC KEY")));
+            var privateKey = (RSAPrivateKey) factory.generatePrivate(new PKCS8EncodedKeySpec(
+                    decodeKeyBytes(required(secret, "AUTH_PRIVATE_KEY_PEM").getBytes(StandardCharsets.US_ASCII), "PRIVATE KEY")));
+            String additional = secret.get("AUTH_ADDITIONAL_JWKS_JSON");
+            var issuer = new RsaTokenIssuer(publicKey, privateKey, required(secret, "AUTH_KID"),
+                    required(secret, "AUTH_ISSUER"), clock, additional == null ? List.of()
+                    : parseAdditionalPublicKeys(additional.getBytes(StandardCharsets.UTF_8)));
+            var clients = new PostgresClientLookup(required(secret, "JDBC_DATABASE_URL"),
+                    required(secret, "DB_USERNAME"), required(secret, "DB_PASSWORD"));
+            return new Components(new AuthenticationService(clients, issuer), issuer);
+        } catch (Exception failure) {
+            throw new IllegalStateException("Configuracao de autenticacao invalida.");
+        }
+    }
+
     private static String databasePassword(Map<String, String> environment) throws Exception {
         String password = environment.get("DB_PASSWORD");
         String filename = environment.get("DB_PASSWORD_FILE");
@@ -93,7 +113,11 @@ public final class AuthConfiguration {
         if (Files.size(path) > 100_000) {
             throw new IllegalArgumentException("Arquivo de chave invalido.");
         }
-        byte[] bytes = Files.readAllBytes(path);
+        return decodeKeyBytes(Files.readAllBytes(path), type);
+    }
+
+    private static byte[] decodeKeyBytes(byte[] bytes, String type) {
+        if (bytes.length > 100_000) throw new IllegalArgumentException("Arquivo de chave invalido.");
         String text = new String(bytes, StandardCharsets.US_ASCII).strip();
         if (!text.startsWith("-----BEGIN ")) {
             return bytes;
@@ -119,6 +143,11 @@ public final class AuthConfiguration {
         if (bytes.length > 100_000) {
             throw new IllegalArgumentException("Arquivo de chaves publicas invalido.");
         }
+        return parseAdditionalPublicKeys(bytes);
+    }
+
+    private static List<Map<String, Object>> parseAdditionalPublicKeys(byte[] bytes) throws Exception {
+        if (bytes.length > 100_000) throw new IllegalArgumentException("Formato de chaves publicas invalido.");
         JsonNode document = PUBLIC_JSON.readTree(bytes);
         if (document == null || !document.isObject() || document.size() != 1
                 || !document.has("keys") || !document.get("keys").isArray()

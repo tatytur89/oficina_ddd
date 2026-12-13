@@ -1,0 +1,11 @@
+region = "sa-east-1"
+environment = "dev"
+private_subnet_ids = ["subnet-REPLACE1", "subnet-REPLACE2"]
+authentication_security_group_id = "sg-REPLACE"
+secret_arn = "arn:aws:secretsmanager:sa-east-1:111111111111:secret:REPLACE"
+# kms_key_arn = "arn:aws:kms:sa-east-1:111111111111:key/REPLACE"
+artifact_jar = "C:/PRIVATE-RELEASE/oficina-auth.jar"
+artifact_sha256 = "REPLACE_WITH_64_HEX_TESTED_JAR_SHA256"
+source_commit = "REPLACE_WITH_40_HEX_TESTED_SOURCE_COMMIT"
+# Existing CA-only layer, if sslrootcert requires /opt/rds/global-bundle.pem:
+layer_arns = []

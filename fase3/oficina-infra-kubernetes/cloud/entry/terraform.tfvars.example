@@ -1,0 +1,11 @@
+aws_region                    = "sa-east-1"
+project_name                  = "oficina-ddd"
+environment                   = "dev"
+vpc_id                        = "vpc-00000000000000001"
+private_subnet_ids            = ["subnet-00000000000000001", "subnet-00000000000000002"]
+application_security_group_id = "sg-00000000000000001"
+auth_function_name            = "oficina-auth-dev"
+auth_alias_name               = "live"
+auth_invoke_arn                = "arn:aws:apigateway:sa-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:sa-east-1:123456789012:function:oficina-auth-dev:live/invocations"
+backend_certificate_arn        = "arn:aws:acm:sa-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+backend_server_name            = "backend.example.com"

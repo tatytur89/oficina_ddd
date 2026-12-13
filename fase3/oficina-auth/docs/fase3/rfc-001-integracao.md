@@ -41,4 +41,4 @@ Cada projeto terá README e diagrama próprios; esta documentação fornece a vi
 
 ## Estado consolidado
 
-A implementacao local inclui Auth/JWT, gateway, historico transacional, observabilidade Kubernetes e entrega local de alertas. A infraestrutura serverless/entrada AWS, os quatro repositorios remotos e homologacao/producao continuam pendentes. Ver [arquitetura atual](../../../ARQUITETURA-ATUAL.md); os passos incrementais acima preservam a ordem original, nao uma lista de funcionalidades ainda ausentes.
+A implementacao local inclui Auth/JWT, gateway, historico transacional, observabilidade Kubernetes e entrega local de alertas. Fontes Terraform serverless/entrada AWS foram preparadas e testadas offline; sua implantacao real, os quatro repositorios remotos e homologacao/producao continuam pendentes. Ver [arquitetura atual](../../../ARQUITETURA-ATUAL.md); os passos incrementais acima preservam a ordem original, nao uma lista de funcionalidades ainda ausentes.

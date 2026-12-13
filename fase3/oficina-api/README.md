@@ -121,3 +121,7 @@ Não copiar kubeconfig, senhas ou estados Terraform para este repositório. A pu
 
 O [guia de CI/CD local](docs/cd-local.md) descreve artefatos, gates, runner privado e configuracao. As branches dev e main usam o mesmo ambiente LOCAL; homologacao e producao na nuvem permanecem pendentes.
 
+
+## Contrato de entrada cloud
+
+`scripts/render_cloud_binding.py` gera offline TargetGroupBinding IP para Service oficina-api:8080 em oficina-dev/oficina-prod. Recebe outputs JSON explicitos da raiz cloud/entry da infraestrutura; valida ambiente, namespace e formatos, sem AWS/kubectl/apply. [Ordem de implantacao e limites](../oficina-infra-kubernetes/cloud/entry/README.md). O overlay de API cloud, configuracao real de issuer/JWKS/banco e CD/OIDC ainda precisam de conclusao.

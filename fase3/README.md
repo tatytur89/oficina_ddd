@@ -66,3 +66,7 @@ Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Perm
 ## Validacao dos alertas locais
 
 [Procedimento, evidencias e limites](oficina-infra-kubernetes/local/observability/kubernetes/ALERTS.md): cinco regras originais, sete cenarios/23 assercoes promtool e 89 testes offline aprovados. Entrega interna via Alertmanager/webhook; nenhum canal externo configurado. Quatro testes Java de emissao adicionais aprovados, sem envio de e-mail. O canario usa metricas sinteticas em Prometheus separado e preserva a janela de cinco minutos.
+
+## Preparacao da Auth e entrada AWS
+
+Fontes Terraform da [Auth Lambda](oficina-auth/cloud/function/README.md) e [HTTP API/VPC Link/ALB interno](oficina-infra-kubernetes/cloud/entry/README.md) implementados com testes AWS simulados. O adaptador Lambda carrega segredos somente em runtime; as configuracoes locais continuam separadas. Nenhum apply AWS foi executado. Permanecem overlay/CD/OIDC de nuvem, bootstrap real, observabilidade e smoke em homologacao/producao.

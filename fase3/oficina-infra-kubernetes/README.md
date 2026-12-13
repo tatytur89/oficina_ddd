@@ -4,7 +4,7 @@ Projeto independente preparado na etapa 2. CI valida Terraform sem credenciais d
 
 ## Responsabilidade
 
-Terraform da VPC/sub-redes, EKS, identidade de rede da Function, IAM do AWS Load Balancer Controller e addons de entrada/metricas. A VPC tem um unico dono: este projeto. Banco e Function recebem outputs explicitos; nao leem caminhos de outro repositorio. HPA/manifests da aplicacao pertencem a oficina-api. Gateway HTTP/VPC Link/ALB interno e observabilidade em nuvem sao trabalho posterior; gateway e observabilidade Kubernetes locais ja foram aplicados, com estado de entrada separado da plataforma para evitar ciclos.
+Terraform da VPC/sub-redes, EKS, identidade de rede da Function, IAM do AWS Load Balancer Controller e addons de entrada/metricas. A VPC tem um unico dono: este projeto. Banco e Function recebem outputs explicitos; nao leem caminhos de outro repositorio. HPA/manifests da aplicacao pertencem a oficina-api. Gateway HTTP/VPC Link/ALB interno possuem fontes em cloud/entry, ainda nao provisionados; observabilidade em nuvem e trabalho posterior; gateway e observabilidade Kubernetes locais ja foram aplicados, com estado de entrada separado da plataforma para evitar ciclos.
 
 - Local: kind 0.33.0, Kubernetes 1.34.11, Terraform >=1.5, Docker Linux, Windows PowerShell 5.1+, kubectl, Helm provider.
 - Nuvem: AWS provider, EKS/VPC, Helm, AWS CLI e identidade federada nas futuras pipelines.
@@ -56,10 +56,14 @@ Cloud usa backend S3 parcial: configure bucket/key/region/encryption/locking ant
 
 Nao aplicar as novas raizes sobre recursos existentes sem inventario, backup e plano de importacao/movimentacao de state. Nao copiar terraform.tfstate ou .generated de outra raiz. O Terraform legado original permanece intacto.
 
-Pendencias: entrada/API Gateway e VPC Link, observabilidade, backend remoto real/OIDC e CD automatico, validacao da versao EKS oferecida pela regiao antes do provisionamento. Links de deploy so serao registrados com recursos realmente ativos.
+Pendencias: provisionar/validar a entrada preparada em cloud/entry, observabilidade cloud, backend remoto real/OIDC e CD automatico, validacao da versao EKS oferecida pela regiao antes do provisionamento. Links de deploy so serao registrados com recursos realmente ativos.
 
 CI/CD local opt-in: [configuracao e limites](docs/cd-local.md).
 
 ## Validacao dos alertas locais
 
 [Procedimento, evidencias e limites](local/observability/kubernetes/ALERTS.md): cinco regras originais, sete cenarios/23 assercoes promtool e 89 testes offline aprovados. Entrega interna via Alertmanager/webhook; nenhum canal externo configurado. Quatro testes Java de emissao adicionais aprovados, sem envio de e-mail. O canario usa metricas sinteticas em Prometheus separado e preserva a janela de cinco minutos.
+
+## Entrada cloud preparada
+
+[cloud/entry](cloud/entry/README.md): HTTP API por ambiente, alias Auth qualificado, VPC Link e ALB interno HTTPS, target group IP para API. Contratos validados com AWS simulada, sem apply. O helper offline da API renderiza TargetGroupBinding a partir dos outputs explicitos; overlay cloud completo e CD/OIDC continuam pendentes.

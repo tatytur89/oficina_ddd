@@ -32,12 +32,12 @@ jobs:
             terraform-roots: ''
           - component: oficina-auth
             java: true
-            terraform: false
-            terraform-roots: ''
+            terraform: true
+            terraform-roots: 'cloud/function'
           - component: oficina-infra-kubernetes
             java: false
             terraform: true
-            terraform-roots: 'local/cluster local/addons cloud/platform cloud/addons'
+            terraform-roots: 'local/cluster local/addons cloud/platform cloud/addons cloud/entry'
           - component: oficina-infra-database
             java: false
             terraform: true
@@ -104,6 +104,7 @@ jobs:
       - name: Validate API manifests and application-owned migrations
         if: matrix.component == 'oficina-api'
         run: |
+          python -m unittest discover -s scripts/tests -p 'test_render_cloud_binding.py'
           python - <<'PY'
           import json
           from pathlib import Path
@@ -143,6 +144,14 @@ jobs:
             terraform -chdir="$root" init -backend=false -input=false -no-color
             terraform -chdir="$root" validate -no-color
           done
+      - name: Test cloud contracts with mocked AWS and no deployment
+        if: matrix.component == 'oficina-auth' || matrix.component == 'oficina-infra-kubernetes'
+        run: |
+          if [ "${{ matrix.component }}" = 'oficina-auth' ]; then
+            terraform -chdir=cloud/function test -no-color
+          else
+            terraform -chdir=cloud/entry test -no-color
+          fi
       - name: Validate gateway and observability configuration without starting services
         if: matrix.component == 'oficina-infra-kubernetes'
         run: |

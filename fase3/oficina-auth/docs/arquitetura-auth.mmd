@@ -36,3 +36,7 @@ flowchart TB
     local --> logs
     pending[Lambda AWS ainda nao implantada - telemetria HTTP nao inicia no adaptador Lambda]
     lambda --- pending
+    cloudsecret[Secrets Manager existente - JSON lido em memoria, cache limitado]
+    cloudtf[Terraform cloud/function - rede IAM versao e alias preparados]
+    cloudsecret -. apenas runtime Lambda .-> lambda
+    cloudtf -. deploy AWS ainda pendente .-> lambda

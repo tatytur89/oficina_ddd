@@ -10,6 +10,7 @@ import java.util.Map;
 /** AWS Lambda Java 21 POJO handler: br.com.fiap.auth.adapters.lambda.LambdaHandler::handleRequest. */
 public final class LambdaHandler {
     private volatile AuthHttpHandler handler;
+    private volatile br.com.fiap.auth.config.RuntimeSecretLoader runtimeSecret;
 
     public LambdaHandler() {}
     public LambdaHandler(AuthHttpHandler handler) { this.handler = handler; }
@@ -50,6 +51,14 @@ public final class LambdaHandler {
     }
 
     private AuthHttpHandler configuredHandler() {
+        if (System.getenv("AUTH_SECRET_ARN") != null) {
+            var secret = runtimeSecret;
+            if (secret == null) synchronized (this) {
+                secret = runtimeSecret;
+                if (secret == null) runtimeSecret = secret = br.com.fiap.auth.config.RuntimeSecretLoader.fromEnvironment(System.getenv());
+            }
+            return secret.handler();
+        }
         AuthHttpHandler current = handler;
         if (current == null) {
             synchronized (this) {

@@ -27,7 +27,7 @@ Ordem local: plataforma -> banco -> migrations API -> permissoes SQL -> Auth -> 
 
 AWS alvo: API Gateway HTTP integra Lambda para token/JWKS e VPC Link/ALB interno para API no EKS. A API busca JWKS pelo endpoint HTTP configurado do gateway, sem invocacao direta da Lambda. RDS e Lambda usam a rede fornecida pela plataforma. Homologacao e producao precisam de recursos, chaves, configuracao e estados separados.
 
-Fontes Terraform de plataforma/addons/RDS existem, mas nao comprovam provisionamento. Terraform/deploy da Auth Lambda, entrada HTTP/VPC Link, bootstrap de segredos/IAM, observabilidade cloud e smoke remoto ainda exigem implementacao/validacao. Nao ha recursos AWS provisionados por esta etapa.
+Fontes Terraform de plataforma/addons/RDS existem, mas nao comprovam provisionamento. Raizes Terraform da Auth Lambda e entrada HTTP/VPC Link/ALB interno foram implementadas com validacao offline e AWS simulada. A Auth busca segredo em runtime, sem valor no Terraform. Permanecem overlay/CD/OIDC cloud, bootstrap real de segredos/permissoes, observabilidade cloud e smoke remoto. Nao ha recursos AWS provisionados por esta etapa.
 
 O [CI do commit 6c4e956](https://github.com/tatytur89/oficina_ddd/actions/runs/49052297855) passou nos quatro componentes. CD local e opt-in: owner precisa registrar runner confiavel, configurar entradas privadas e habilitar `LOCAL_CD_ENABLED`. CI aprovado com CD ignorado nao comprova entrega automatica. Protecoes, quatro repositorios, acesso da avaliacao e material final continuam externos a esta revisao.
 
