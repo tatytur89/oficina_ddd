@@ -59,3 +59,7 @@ Nao aplicar as novas raizes sobre recursos existentes sem inventario, backup e p
 Pendencias: entrada/API Gateway e VPC Link, observabilidade, backend remoto real/OIDC e CD automatico, validacao da versao EKS oferecida pela regiao antes do provisionamento. Links de deploy so serao registrados com recursos realmente ativos.
 
 CI/CD local opt-in: [configuracao e limites](docs/cd-local.md).
+
+## Validacao dos alertas locais
+
+[Procedimento, evidencias e limites](local/observability/kubernetes/ALERTS.md): cinco regras originais, sete cenarios/23 assercoes promtool e 89 testes offline aprovados. Entrega interna via Alertmanager/webhook; nenhum canal externo configurado. Quatro testes Java de emissao adicionais aprovados, sem envio de e-mail. O canario usa metricas sinteticas em Prometheus separado e preserva a janela de cinco minutos.

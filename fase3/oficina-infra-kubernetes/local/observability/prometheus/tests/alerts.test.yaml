@@ -1,0 +1,178 @@
+# Offline tests reference the production rules; no copied rule expressions.
+rule_files:
+- ../alerts.yaml
+evaluation_interval: 5s
+tests:
+- name: API outage needs 30 seconds and clears after recovery
+  interval: 5s
+  input_series:
+  - series: up{job="oficina-api",instance="api:9090"}
+    values: 0x7 1x10
+  alert_rule_test:
+  - eval_time: 25s
+    alertname: OficinaApiIndisponivel
+    exp_alerts: []
+  - eval_time: 30s
+    alertname: OficinaApiIndisponivel
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+        environment: local
+        job: oficina-api
+        instance: api:9090
+      exp_annotations:
+        summary: API nao pode ser coletada pelo Prometheus
+        description: A coleta de api:9090 falha ha pelo menos 30s; conferir processo,
+          rede e healthchecks internos.
+  - eval_time: 40s
+    alertname: OficinaApiIndisponivel
+    exp_alerts: []
+- name: OS processing increase fires then expires outside five minute window
+  interval: 5s
+  input_series:
+  - series: oficina_os_processamento_erros_total{job="oficina-api",operacao="abertura"}
+    values: 0 1+0x90
+  - series: oficina_os_processamento_erros_total{job="oficina-api",operacao="status"}
+    values: '0x91'
+  alert_rule_test:
+  - eval_time: 0s
+    alertname: OficinaFalhaProcessamentoOS
+    exp_alerts: []
+  - eval_time: 10s
+    alertname: OficinaFalhaProcessamentoOS
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        environment: local
+        operacao: abertura
+      exp_annotations:
+        summary: Falha tecnica no processamento de OS
+        description: Conferir logs e traces correlacionados da operacao; o contador
+          nao deve incluir recusas de orcamento como falha tecnica.
+  - eval_time: 6m
+    alertname: OficinaFalhaProcessamentoOS
+    exp_alerts: []
+- name: SMTP and JWKS failures fire; success and counter reset do not invent errors
+  interval: 5s
+  input_series:
+  - series: oficina_integracao_requisicoes_total{job="oficina-api",integracao="smtp",resultado="erro"}
+    values: 0 1+0x90
+  - series: oficina_integracao_requisicoes_total{job="oficina-api",integracao="jwks",resultado="erro"}
+    values: 0 1+0x90
+  - series: oficina_integracao_requisicoes_total{job="oficina-api",integracao="smtp",resultado="sucesso"}
+    values: 0+10x91
+  alert_rule_test:
+  - eval_time: 10s
+    alertname: OficinaFalhaIntegracao
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        environment: local
+        integracao: smtp
+      exp_annotations: &id001
+        summary: Erro em integracao externa
+        description: Conferir SMTP ou JWKS sem expor credenciais nem destinatarios.
+    - exp_labels:
+        severity: warning
+        environment: local
+        integracao: jwks
+      exp_annotations: *id001
+  - eval_time: 6m
+    alertname: OficinaFalhaIntegracao
+    exp_alerts: []
+- name: Successful integration and reset-only error counters stay quiet
+  interval: 5s
+  input_series:
+  - series: oficina_integracao_requisicoes_total{job="oficina-api",integracao="smtp",resultado="erro"}
+    values: 10x5 0x86
+  - series: oficina_integracao_requisicoes_total{job="oficina-api",integracao="jwks",resultado="sucesso"}
+    values: 0+10x91
+  alert_rule_test:
+  - eval_time: 30s
+    alertname: OficinaFalhaIntegracao
+    exp_alerts: []
+  - eval_time: 1m
+    alertname: OficinaFalhaIntegracao
+    exp_alerts: []
+  - eval_time: 6m
+    alertname: OficinaFalhaIntegracao
+    exp_alerts: []
+- name: OS exactly one day is allowed; exceeding requires 30 seconds and clears
+  interval: 5s
+  input_series:
+  - series: oficina_os_status_mais_antiga_seconds{job="oficina-api",status="EM_EXECUCAO",pod="api-a"}
+    values: 86400x6 86401x7 0x10
+  - series: oficina_os_status_mais_antiga_seconds{job="oficina-api",status="EM_EXECUCAO",pod="api-b"}
+    values: 1x24
+  alert_rule_test:
+  - eval_time: 30s
+    alertname: OficinaOSDemorada
+    exp_alerts: []
+  - eval_time: 60s
+    alertname: OficinaOSDemorada
+    exp_alerts: []
+  - eval_time: 65s
+    alertname: OficinaOSDemorada
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        environment: local
+        status: EM_EXECUCAO
+      exp_annotations:
+        summary: OS ativa permanece no status por mais de um dia
+        description: Limite local demonstrativo de 86400 segundos; revisar limiares
+          por status antes da nuvem.
+  - eval_time: 75s
+    alertname: OficinaOSDemorada
+    exp_alerts: []
+- name: SQL failure alerts despite nonzero cached business gauges and clears on recovery
+  interval: 5s
+  input_series:
+  - series: oficina_observabilidade_consulta_sucesso{job="oficina-api",pod="api-a"}
+    values: 0x7 1x10
+  - series: oficina_os_criadas_dia{job="oficina-api",pod="api-a"}
+    values: 123x20
+  - series: oficina_os_tempo_status_os_seconds{job="oficina-api",pod="api-a",status="EM_EXECUCAO"}
+    values: 999x20
+  alert_rule_test:
+  - eval_time: 25s
+    alertname: BusinessMetricsQueryUnavailable
+    exp_alerts: []
+  - eval_time: 30s
+    alertname: BusinessMetricsQueryUnavailable
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        environment: local
+        job: oficina-api
+        pod: api-a
+      exp_annotations:
+        summary: Consulta SQL das metricas de negocio indisponivel
+        description: Gauges historicos podem apresentar o ultimo snapshot conhecido;
+          nao tratar valores em cache como dados atuais.
+  - eval_time: 40s
+    alertname: BusinessMetricsQueryUnavailable
+    exp_alerts: []
+- name: Missing series and zero event counters do not manufacture alerts
+  interval: 5s
+  input_series:
+  - series: oficina_os_processamento_erros_total{job="oficina-api",operacao="abertura"}
+    values: '0x130'
+  - series: oficina_integracao_requisicoes_total{job="oficina-api",integracao="smtp",resultado="erro"}
+    values: '0x130'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: OficinaApiIndisponivel
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: OficinaFalhaProcessamentoOS
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: OficinaFalhaIntegracao
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: OficinaOSDemorada
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: BusinessMetricsQueryUnavailable
+    exp_alerts: []

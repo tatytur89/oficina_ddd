@@ -13,9 +13,9 @@ Os fontes atuais estao organizados em quatro projetos independentes, publicados 
 
 ## Validacoes realizadas
 
-- API: suite completa atual com 542 testes, 539 aprovados e tres opt-in ignorados, com gate de cobertura aprovado. Regressao PostgreSQL atual: 43 testes aprovados em seis classes, incluindo media por OS/status.
+- API: suite completa atual com 546 testes, 543 aprovados e tres opt-in ignorados, com gate de cobertura aprovado. Regressao PostgreSQL atual: 43 testes aprovados em seis classes, incluindo media por OS/status.
 - Autenticacao: Maven verify aprovado; gates Python de release, integridade e formato OCI aprovados.
-- Observabilidade: 18 paineis da aplicacao e oito paineis adicionais de recursos Kubernetes. Coleta TLS autenticada nos dois nodes, com CPU/memoria de 10 Pods Ready da Fase 3 e 13 containers verificados. Logs e traces da mesma requisicao API confirmados no Loki/Tempo; suite atual de 72 testes de observabilidade aprovada. Ver [recursos Kubernetes](oficina-infra-kubernetes/local/observability/kubernetes/RESOURCES.md). Instrumentacao local de Auth/banco/gateway foi concluida na extensao de componentes; validacoes em nuvem permanecem pendentes.
+- Observabilidade: 18 paineis da aplicacao e oito paineis adicionais de recursos Kubernetes. Coleta TLS autenticada nos dois nodes, com CPU/memoria de 10 Pods Ready da Fase 3 e 13 containers verificados. Logs e traces da mesma requisicao API confirmados no Loki/Tempo; suite atual de 89 testes de observabilidade aprovada. Ver [recursos Kubernetes](oficina-infra-kubernetes/local/observability/kubernetes/RESOURCES.md). Instrumentacao local de Auth/banco/gateway foi concluida na extensao de componentes; validacoes em nuvem permanecem pendentes.
 - Kubernetes: cluster separado com dois nodes, PostgreSQL, Job de migracao, Auth, API, gateway e HPA 2..5. Foram aprovadas 33 verificacoes HTTP, alem do verificador de ownership, imagens, migracoes, autorizacao e metricas.
 - Entrega local: pacotes reais API/Auth identificados como snapshots de fontes, com checksums e imagem verificados antes do rollout. Os quatro workflows separados passaram no lint; planos finais da infraestrutura local apresentaram cinco recursos sem mudancas.
 
@@ -45,7 +45,7 @@ Proteger a branch e revisar codigo/workflows antes de permitir sua execucao em r
 
 Publicar os quatro repositorios remotos separados, configurar protecoes de branches e acesso de avaliacao, ativar e executar os pipelines remotos, provisionar/validar os ambientes de nuvem e completar os materiais finais exigidos no edital. A publicacao nesta branch disponibiliza o codigo atual sem afirmar que essas etapas externas ja foram realizadas.
 
-CI confirmado para `1c1ef3e`: [execucao 49022347787](https://github.com/tatytur89/oficina_ddd/actions/runs/49022347787) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
+CI confirmado para `16108f6`: [execucao 49036177469](https://github.com/tatytur89/oficina_ddd/actions/runs/49036177469) aprovada. CD local segue opt-in, dependente do owner e do runner configurado.
 
 Carga HPA local validada ([procedimento](oficina-infra-kubernetes/local/observability/kubernetes/HPA.md)): limite configurado 400 RPS, 24 workers, 180 segundos; vazao efetiva 308,63 RPS, 55.553 GETs HTTP 200 e zero erros. CPU atingiu 82% e o HPA escalou autonomamente 2 -> 3 -> 2 Pods Ready, sem alterar spec, imagem ou template. Retorno estavel registrado em 252,5 segundos totais, aproximadamente 72,5 segundos apos a carga. A verificacao completa de telemetria posterior tambem passou. Isso nao comprova capacidade ou escala dos futuros ambientes cloud.
 
@@ -57,6 +57,10 @@ A [extensao de componentes](oficina-infra-kubernetes/local/observability/kuberne
 
 O checker real `target/components-final-check.log` passou: tres targets e 12 consultas com dados; mesma cadeia gateway -> Auth SERVER -> lookup DB CLIENT comprovada com trace ID e parent IDs, log Auth no Loki e stdout gateway correlacionados, privacidade conferida e `api_token_accepted=true`. O span DB e CLIENT da Auth, nao instrumentacao SERVER do PostgreSQL. Nenhum dado de autenticacao ou credencial faz parte desta documentacao.
 
-Gates desta etapa: 72 testes da observabilidade, quatro testes dos wrappers, oito do helper Banco e 65 testes Maven da Auth aprovados. O CI remoto confirmado e do commit `1c1ef3e`, [execucao 49022347787](https://github.com/tatytur89/oficina_ddd/actions/runs/49022347787); essa execucao identifica a versao publicada naquele momento; consultar o CI pelo SHA da publicacao mais recente. Relatorios em target sao regeneraveis e nao acompanham os fontes.
+Gates desta etapa: 72 testes da observabilidade, quatro testes dos wrappers, oito do helper Banco e 65 testes Maven da Auth aprovados. O CI remoto confirmado e do commit `16108f6`, [execucao 49036177469](https://github.com/tatytur89/oficina_ddd/actions/runs/49036177469); essa execucao identifica a versao publicada naquele momento; consultar o CI pelo SHA da publicacao mais recente. Relatorios em target sao regeneraveis e nao acompanham os fontes.
 
-Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Permanecem cenarios adicionais de alertas, reconciliacao final de docs/diagramas, IaC e deploy validado em nuvem, quatro repositorios remotos e ativacao de CD pelo owner. A Auth executada por HTTP nao comprova Lambda implantada; CI aprovado nao comprova CD opt-in executado.
+Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Permanecem canais externos de notificacao, reconciliacao final de docs/diagramas, IaC e deploy validado em nuvem, quatro repositorios remotos e ativacao de CD pelo owner. A Auth executada por HTTP nao comprova Lambda implantada; CI aprovado nao comprova CD opt-in executado.
+
+## Validacao dos alertas locais
+
+[Procedimento, evidencias e limites](oficina-infra-kubernetes/local/observability/kubernetes/ALERTS.md): cinco regras originais, sete cenarios/23 assercoes promtool e 89 testes offline aprovados. Entrega interna via Alertmanager/webhook; nenhum canal externo configurado. Quatro testes Java de emissao adicionais aprovados, sem envio de e-mail. O canario usa metricas sinteticas em Prometheus separado e preserva a janela de cinco minutos.

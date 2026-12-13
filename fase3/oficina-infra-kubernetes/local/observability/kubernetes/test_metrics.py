@@ -148,6 +148,27 @@ class ClusterOwnershipTest(unittest.TestCase):
 
 
 class CachedArchiveTest(unittest.TestCase):
+    def test_docker_hub_repository_normalizes_official_and_namespaced_images(self):
+        digest = 'a' * 64
+        self.assertEqual('docker.io/library/python', metrics.docker_hub_repository('python:3.13-alpine@sha256:' + digest))
+        self.assertEqual('docker.io/prom/prometheus', metrics.docker_hub_repository('prom/prometheus:v3.16.0@sha256:' + digest))
+        self.assertEqual('docker.io/prom/alertmanager', metrics.docker_hub_repository('prom/alertmanager:v0.35.1@sha256:' + digest))
+
+    def test_bare_official_image_archive_uses_library_namespace_without_rewriting_blobs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'python.tar'
+            output = Path(directory) / 'python-named.tar'
+            pinned_image, before = self.archive(source)
+            digest = pinned_image.split('@sha256:')[1]
+            metrics.name_cached_archive(source, output, 'python:3.13-alpine@sha256:' + digest)
+            with tarfile.open(output) as archive:
+                root = json.load(archive.extractfile('index.json'))
+                self.assertEqual('docker.io/library/python@sha256:' + digest,
+                                 root['manifests'][0]['annotations']['io.containerd.image.name'])
+                for name, data in before.items():
+                    if name != 'index.json':
+                        self.assertEqual(data, archive.extractfile(name).read())
+
     def archive(self, path, *, tamper=False, wrong_root=False):
         config = b'{"architecture":"amd64","os":"linux"}'
         config_digest = hashlib.sha256(config).hexdigest()

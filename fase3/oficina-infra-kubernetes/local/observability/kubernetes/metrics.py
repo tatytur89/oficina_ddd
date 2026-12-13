@@ -22,6 +22,11 @@ OWNER = {'app.kubernetes.io/part-of': 'oficina-fase3-observability',
 SECRET = 'oficina-grafana-admin'
 
 
+def docker_hub_repository(image):
+    repository = image.split('@')[0].split(':')[0]
+    return 'docker.io/' + (repository if '/' in repository else 'library/' + repository)
+
+
 def verify_cluster(kube, kubeconfig):
     """Bind the selected API to the existing owner marker and Docker node identities."""
     def command(parts):
@@ -74,7 +79,7 @@ def resource(kind, name, spec=None, namespace=NS, api='v1', **fields):
 def name_cached_archive(source, destination, image):
     """Preserve the pinned OCI index and name it for CRI; change no image blobs."""
     digest = image.split('@sha256:')[1]
-    canonical = 'docker.io/' + image.split('@')[0].split(':')[0] + '@sha256:' + digest
+    canonical = docker_hub_repository(image) + '@sha256:' + digest
     with tarfile.open(source, 'r') as original, tarfile.open(destination, 'w') as output:
         pinned = original.extractfile('blobs/sha256/' + digest).read()
         if hashlib.sha256(pinned).hexdigest() != digest:
@@ -203,7 +208,7 @@ def apply_bundle(manifest, kube, owned_nodes, load_cached_images=False):
                     with named.open('rb') as stream:
                         result = subprocess.run(['docker', 'exec', '-i', node, 'ctr', '--namespace=k8s.io', 'images',
                             'import', '--platform=linux/amd64', '--base-name',
-                            'docker.io/' + image.split('@')[0].split(':')[0], '--digests', '-'],
+                            docker_hub_repository(image), '--digests', '-'],
                             stdin=stream, capture_output=True, timeout=180)
                     if result.returncode:
                         raise RuntimeError('Cached image import into owned node failed')

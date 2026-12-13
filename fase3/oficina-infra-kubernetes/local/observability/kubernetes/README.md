@@ -74,4 +74,8 @@ O checker real `target/components-final-check.log` passou: tres targets e 12 con
 
 Gates desta etapa: 72 testes da observabilidade, quatro testes dos wrappers, oito do helper Banco e 65 testes Maven da Auth aprovados. O CI remoto confirmado e do commit `1c1ef3e`, [execucao 49022347787](https://github.com/tatytur89/oficina_ddd/actions/runs/49022347787); os ajustes novos ainda nao foram commitados nem demonstrados nessa execucao. Relatorios em target sao regeneraveis e nao acompanham os fontes.
 
-Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Permanecem cenarios adicionais de alertas, reconciliacao final de docs/diagramas, IaC e deploy validado em nuvem, quatro repositorios remotos e ativacao de CD pelo owner. A Auth executada por HTTP nao comprova Lambda implantada; CI aprovado nao comprova CD opt-in executado.
+Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Permanecem canais externos de notificacao, reconciliacao final de docs/diagramas, IaC e deploy validado em nuvem, quatro repositorios remotos e ativacao de CD pelo owner. A Auth executada por HTTP nao comprova Lambda implantada; CI aprovado nao comprova CD opt-in executado.
+
+## Entrega local de alertas
+
+Ver [ALERTS.md](ALERTS.md): Alertmanager e webhook internos, cinco regras originais, sete cenarios/23 assercoes promtool e canario isolado com janela real de cinco minutos. A API nao e interrompida e nenhum e-mail e enviado. A instrumentacao existente permanece preservada.

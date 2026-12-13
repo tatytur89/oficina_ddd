@@ -149,12 +149,14 @@ jobs:
           python -m pip install -r local/gateway/requirements-check.txt -r local/observability/requirements-check.txt
           python local/gateway/check_gateway.py
           python local/observability/check_observability_config.py
+          python local/observability/check_alert_rules.py
           python -m unittest discover -s local/observability/kubernetes -p 'test_*.py'
           python -m unittest discover -s scripts -p 'test_*.py'
           python local/observability/kubernetes/metrics.py --render > "$RUNNER_TEMP/kubernetes-metrics.json"
           python local/observability/kubernetes/telemetry.py --render > "$RUNNER_TEMP/kubernetes-telemetry.json"
           python local/observability/kubernetes/resources.py --render > "$RUNNER_TEMP/kubernetes-resources.json"
           python local/observability/kubernetes/components.py --render > "$RUNNER_TEMP/kubernetes-components.json"
+          python local/observability/kubernetes/alerts.py --render > "$RUNNER_TEMP/kubernetes-alerts.json"
       - name: Validate database monitoring and private credential guards offline
         if: matrix.component == 'oficina-infra-database'
         run: python -m unittest discover -s scripts -p 'test_*.py'
