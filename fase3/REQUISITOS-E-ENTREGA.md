@@ -49,7 +49,7 @@ A API e a regressao PostgreSQL passaram nas validacoes registradas. Os 18 painei
 
 1. Reproduzir as cinco regras e a entrega de alertas nos ambientes remotos. Instrumentacao local de API/Auth/banco/gateway e recursos de nodes/pods ja foram validados.
 2. Manter ER/RFC/ADR/READMEs reconciliados apos as proximas implementacoes. A revisao local atual foi concluida; ver [arquitetura atual](ARQUITETURA-ATUAL.md).
-3. Finalizar overlay/CD/OIDC cloud da API e orquestracao dos contratos Terraform preparados de Auth/entrada. IaC Function/gateway foi implementada e validada offline; provisionamento e smoke AWS permanecem pendentes.
+3. Aplicar/validar os contratos cloud e orquestrar os demais componentes; overlay e CD/OIDC da API estao preparados offline. IaC Function/gateway foi implementada e validada offline; provisionamento e smoke AWS permanecem pendentes.
 4. Preparar os smokes/carga e canais externos de notificacao dos futuros ambientes. A carga HPA local e a verificacao de telemetria posterior ja passaram. A comprovacao dos servicos AWS depende de execucao real posterior.
 
 Nao ha nota ou percentual nesta matriz: ter uma simulacao local funcional nao permite marcar provisionamento cloud, quatro repositorios remotos ou CD ignorado como concluidos.
@@ -83,3 +83,7 @@ Diagramas de componentes, observabilidade e ER revisados contra manifests/codigo
 Raizes cloud/function (Auth) e cloud/entry (infra Kubernetes) definem funcao Java21/alias/rede/IAM e HTTP API/VPC Link/ALB interno com TLS verificado. Segredo e lido em runtime, sem private key/credencial em Terraform/state/env. API fornece renderizador offline de TargetGroupBinding com cinco testes aprovados. Auth Java: 69 testes aprovados. Planos com provider mock nao chamam AWS e nao substituem IAM/rede/TLS/health checks reais.
 
 Gates desta preparacao: 20 cenarios Terraform com AWS mockado e command=plan (oito Auth e 12 entrada), cinco testes do renderizador e 69 testes Java Auth aprovados. Validate/fmt e actionlint aprovados. Os checks foram incorporados ao CI raiz e aos workflows independentes; o resultado remoto deve ser consultado pelo SHA da nova publicacao.
+
+## Deploy API cloud preparado
+
+[Guia operacional](ATIVAR-CD-AWS.md) e raiz Terraform cloud/delivery implementados para ECR/OIDC/EKS com escopo por namespace. API possui renderizacao cloud, migrations imutaveis por SHA e pipeline opt-in com smoke do commit. 32 testes Python e oito planos Terraform mock aprovados; fmt/validate/actionlint passaram. Nenhuma role, environment, runner ou recurso AWS foi criado por esta etapa. O requisito de CD cloud continua parcial ate execucao real e orquestracao de infraestrutura/banco/Auth; ambientes homologacao/producao precisam ser provisionados e validados.

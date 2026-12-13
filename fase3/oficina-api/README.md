@@ -124,4 +124,6 @@ O [guia de CI/CD local](docs/cd-local.md) descreve artefatos, gates, runner priv
 
 ## Contrato de entrada cloud
 
-`scripts/render_cloud_binding.py` gera offline TargetGroupBinding IP para Service oficina-api:8080 em oficina-dev/oficina-prod. Recebe outputs JSON explicitos da raiz cloud/entry da infraestrutura; valida ambiente, namespace e formatos, sem AWS/kubectl/apply. [Ordem de implantacao e limites](../oficina-infra-kubernetes/cloud/entry/README.md). O overlay de API cloud, configuracao real de issuer/JWKS/banco e CD/OIDC ainda precisam de conclusao.
+`scripts/render_cloud_binding.py` gera offline TargetGroupBinding IP para Service oficina-api:8080 em oficina-dev/oficina-prod. Recebe outputs JSON explicitos da raiz cloud/entry da infraestrutura; valida ambiente, namespace e formatos, sem AWS/kubectl/apply. [Ordem de implantacao e limites](../oficina-infra-kubernetes/cloud/entry/README.md). O renderizador cloud e o workflow OIDC da API estao preparados; configuracao/bootstrap e execucao reais permanecem pendentes. Ver [guia AWS](../ATIVAR-CD-AWS.md).
+
+Entrega cloud: `scripts/deploy_cloud_release.py` exige modo --validate-only (offline) ou --apply explicito. Valida release/config/cluster/ownership, publica imagem por digest, espera migrations e rollout e confere commit pelo gateway. Nao provisiona infraestrutura nem Secrets. [Manifests e contrato](k8s/cloud/README.md).

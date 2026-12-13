@@ -67,3 +67,7 @@ CI/CD local opt-in: [configuracao e limites](docs/cd-local.md).
 ## Entrada cloud preparada
 
 [cloud/entry](cloud/entry/README.md): HTTP API por ambiente, alias Auth qualificado, VPC Link e ALB interno HTTPS, target group IP para API. Contratos validados com AWS simulada, sem apply. O helper offline da API renderiza TargetGroupBinding a partir dos outputs explicitos; overlay cloud completo e CD/OIDC continuam pendentes.
+
+## Identidade de entrega AWS preparada
+
+[cloud/delivery](cloud/delivery/README.md) define ECR imutavel, role GitHub OIDC com subject exato e acesso EKS a um namespace por ambiente. O [workflow AWS da API](../ATIVAR-CD-AWS.md) e opt-in e nao aplica Terraform. Oito planos mock aprovados; bootstrap/provisionamento e teste real continuam pendentes.

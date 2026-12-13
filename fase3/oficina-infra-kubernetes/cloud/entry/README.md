@@ -42,6 +42,6 @@ terraform -chdir=cloud/entry output -json > CAMINHO_PRIVADO/entry-outputs.json
 python scripts/render_cloud_binding.py --entry-outputs CAMINHO_PRIVADO/entry-outputs.json --environment dev --namespace oficina-dev > target/cloud-binding.json
 ```
 
-O helper rejeita ambiente/namespace/ARN inconsistentes, mas nao atesta ownership real AWS. Ele nao aplica o manifesto. Aplicar o binding so no contexto EKS correto, depois do Service e dos CRDs; validar targets healthy. A preparacao do overlay completo de API cloud e do CD/OIDC de homologacao/producao permanece pendente.
+O helper rejeita ambiente/namespace/ARN inconsistentes, mas nao atesta ownership real AWS. Ele nao aplica o manifesto. Aplicar o binding so no contexto EKS correto, depois do Service e dos CRDs; validar targets healthy. O overlay e CD/OIDC da API estao preparados no guia ATIVAR-CD-AWS da entrega integrada; bootstrap, applies e validacao reais continuam pendentes.
 
 Referencias: [integracoes privadas HTTP API e remoção de prefixo de stage](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-private.html), [verificacao TLS](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-extensions-integration-tls-config.html), [TargetGroupBinding para ALB externo ao controller](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/targetgroupbinding/targetgroupbinding/).

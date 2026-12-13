@@ -1,0 +1,16 @@
+{
+  "environment": "dev",
+  "aws_region": "sa-east-1",
+  "aws_account_id": "123456789012",
+  "cluster_name": "oficina-ddd-dev",
+  "ecr_repository": "123456789012.dkr.ecr.sa-east-1.amazonaws.com/oficina-ddd-dev/oficina-api",
+  "deployment_role_arn": "arn:aws:iam::123456789012:role/oficina-ddd-dev-github-api-deploy",
+  "database": {
+    "host": "oficina-ddd-dev-postgres.abcdefghijkl.sa-east-1.rds.amazonaws.com",
+    "name": "oficina_db",
+    "ca_config_map": "rds-public-ca"
+  },
+  "jwks_uri": "https://exampleapi.execute-api.sa-east-1.amazonaws.com/.well-known/jwks.json",
+  "vpc_id": "vpc-0123456789abcdef0",
+  "target_group_arn": "arn:aws:elasticloadbalancing:sa-east-1:123456789012:targetgroup/oficina-ddd-dev-api/0123456789abcdef"
+}

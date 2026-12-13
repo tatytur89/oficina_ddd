@@ -50,7 +50,8 @@ def render(outputs, environment, namespace):
         "kind": "TargetGroupBinding",
         "metadata": {
             "name": "oficina-api", "namespace": namespace,
-            "labels": {"app.kubernetes.io/name": "oficina-api", "oficina.fiap.local/environment": environment},
+            "labels": {"app.kubernetes.io/name": "oficina-api", "app.kubernetes.io/part-of": "oficina-ddd",
+                       "oficina.fiap.cloud/environment": environment},
         },
         "spec": {
             "targetGroupARN": values["target_group_arn"], "targetType": "ip",

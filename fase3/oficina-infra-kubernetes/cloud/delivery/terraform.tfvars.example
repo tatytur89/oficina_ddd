@@ -1,0 +1,10 @@
+aws_region = "sa-east-1"
+environment = "dev"
+project_name = "oficina-ddd"
+cluster_name = "oficina-ddd-dev"
+github_repository = "tatytur89/oficina_ddd"
+github_oidc_provider_arn = "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+# EXAMPLE ONLY. Owner must confirm the exact actual subject format, without printing a JWT.
+oidc_subject = "repo:tatytur89/oficina_ddd:environment:oficina-cloud-dev"
+# New immutable format, when actually used by this repository:
+# oidc_subject = "repo:tatytur89@12345/oficina_ddd@67890:environment:oficina-cloud-dev"

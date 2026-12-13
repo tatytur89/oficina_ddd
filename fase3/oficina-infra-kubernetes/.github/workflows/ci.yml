@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        root: ["local/cluster", "local/addons", "cloud/platform", "cloud/addons", "cloud/entry"]
+        root: ["local/cluster", "local/addons", "cloud/platform", "cloud/addons", "cloud/entry", "cloud/delivery"]
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
@@ -59,6 +59,9 @@ jobs:
       - name: Test entry contracts with mocked AWS
         if: matrix.root == 'cloud/entry'
         run: terraform -chdir=cloud/entry test -no-color
+      - name: Test OIDC delivery contracts with mocked AWS
+        if: matrix.root == 'cloud/delivery'
+        run: terraform -chdir=cloud/delivery test -no-color
   deploy-local:
     needs: [validate, gateway-static, observability-static]
     if: >-

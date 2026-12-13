@@ -70,3 +70,7 @@ Esta etapa fecha a pendencia de instrumentacao LOCAL de Auth/banco/gateway. Perm
 ## Preparacao da Auth e entrada AWS
 
 Fontes Terraform da [Auth Lambda](oficina-auth/cloud/function/README.md) e [HTTP API/VPC Link/ALB interno](oficina-infra-kubernetes/cloud/entry/README.md) implementados com testes AWS simulados. O adaptador Lambda carrega segredos somente em runtime; as configuracoes locais continuam separadas. Nenhum apply AWS foi executado. Permanecem overlay/CD/OIDC de nuvem, bootstrap real, observabilidade e smoke em homologacao/producao.
+
+## API cloud e OIDC preparados
+
+[Guia de ativacao AWS](ATIVAR-CD-AWS.md): manifests cloud isolados, migracoes por pacote validado, ECR por digest e entrega EKS via credenciais OIDC temporarias. A raiz cloud/delivery prepara role/registro/acesso restritos; nao foi aplicada. Workflow opt-in na isac, com ambiente dev/prod e runner Linux privado. Gates locais: 32 testes Python e oito planos Terraform mock aprovados. Nenhum CD AWS executado; bootstrap e provisao reais permanecem pendentes.
